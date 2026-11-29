@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../export/export_files.dart';
+import '../import/statement_template.dart';
 import '../widgets/common.dart';
 
 /// Import a bank statement (CSV / Excel / PDF) into Money, or broker holdings
@@ -18,8 +20,8 @@ class ImportScreen extends StatefulWidget {
 
 class _ImportScreenState extends State<ImportScreen> {
   static const _brokers = {
-    'GROWW': 'Groww',
     'ZERODHA': 'Zerodha (Console holdings)',
+    'GROWW': 'Groww',
     'UPSTOX': 'Upstox',
     'ANGEL_ONE': 'Angel One',
     'OTHER': 'Other broker / generic CSV',
@@ -34,7 +36,7 @@ class _ImportScreenState extends State<ImportScreen> {
 
   final _password = TextEditingController();
   String _mode = 'transactions'; // or 'stocks'
-  String _broker = 'GROWW';
+  String _broker = 'ZERODHA';
   List<Map<String, dynamic>> _accounts = [];
   List<Map<String, dynamic>> _categories = [];
   String? _accountId;
@@ -116,6 +118,7 @@ class _ImportScreenState extends State<ImportScreen> {
         _parsed = res;
         _rows = (res['preview'] as List? ?? []).map((e) {
           final row = Map<String, dynamic>.from(e);
+          if (!_isStocks && isTemplateExample(row['description'])) row['skip_reason'] = 'Example row from the template';
           // Rows already in Money, or ones the user asked to ignore, start unticked.
           return {...row, 'included': row['duplicate'] != true && row['skip_reason'] == null};
         }).toList();
@@ -206,6 +209,40 @@ class _ImportScreenState extends State<ImportScreen> {
         title: 'Check this row', child: _RowEditor(row: _rows[index], categories: _categories, ownMoney: _onPhone));
     if (updated != null) setState(() => _rows[index] = updated);
   }
+
+  Future<void> _saveTemplate(ExportFormat format) async {
+    try {
+      final file = statementTemplate(format, currency: context.read<AppState>().money.code, categories: _categories);
+      final saved = await FilePicker.saveFile(fileName: file.name, bytes: file.bytes, mimeType: file.mimeType, dialogTitle: 'Save template');
+      if (saved != null && mounted) context.showSnack('Saved ${file.name}');
+    } catch (_) {
+      if (mounted) context.showSnack('Could not save the template. Please try again.', error: true);
+    }
+  }
+
+  Widget _templateCard(ThemeData theme) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Sample template', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              'Excel (.xlsx), CSV and PDF statements from your bank can be imported directly. If yours is not read well, '
+              'copy your transactions into this template and import that instead.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Text('Columns: Date, Description, Amount, Type (Income or Expense), Category (optional).', style: theme.textTheme.bodySmall),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              OutlinedButton.icon(
+                  onPressed: () => _saveTemplate(ExportFormat.xlsx), icon: const Icon(Icons.download_outlined), label: const Text('Excel template')),
+              OutlinedButton.icon(
+                  onPressed: () => _saveTemplate(ExportFormat.csv), icon: const Icon(Icons.download_outlined), label: const Text('CSV template')),
+            ]),
+          ]),
+        ),
+      );
 
   Widget _filePicker() => OutlinedButton.icon(
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
@@ -364,6 +401,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   if (_parsing && _isPdf)
                     Padding(padding: const EdgeInsets.only(top: 8), child: Text('Scanned PDFs can take up to a minute to read.', textAlign: TextAlign.center, style: theme.textTheme.bodySmall)),
                 ],
+                if (_parsed == null) ...[const SizedBox(height: 14), _templateCard(theme)],
               ],
               if (_parsed != null && _isStocks) ..._holdingsPreview(state, theme),
               if (_parsed != null && !_isStocks) ...[

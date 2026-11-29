@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:finance_tracker_mobile/capture/categorizer.dart';
 import 'package:finance_tracker_mobile/import/layout_parser.dart';
+import 'package:finance_tracker_mobile/export/export_files.dart';
 import 'package:finance_tracker_mobile/import/pdf_reader.dart';
+import 'package:finance_tracker_mobile/import/statement_template.dart';
 import 'package:finance_tracker_mobile/import/table_reader.dart';
 import 'package:finance_tracker_mobile/local/local_db.dart';
 import 'package:finance_tracker_mobile/local/local_services.dart';
@@ -195,6 +197,24 @@ void main() {
     expect(result['detected_bank'], 'ICICI Bank');
     final r = (result['preview'] as List).single as Map;
     expect([r['date'], r['amount'], r['type'], r['merchant'], r['category_id']], ['2026-11-01', 320.0, 'EXPENSE', 'ZOMATO', CategoryIds.food]);
+  });
+
+  test('the sample template can be imported, as Excel and as CSV', () async {
+    final categories = await services.categories.list();
+    for (final format in [ExportFormat.xlsx, ExportFormat.csv]) {
+      final file = statementTemplate(format, currency: 'INR', categories: categories);
+      final result = await services.imports.parseFile(bytes: file.bytes, filename: file.name, importType: 'transactions', accountId: accountId);
+      final rows = (result['preview'] as List).cast<Map<String, dynamic>>();
+      expect([for (final r in rows) (r['date'], r['amount'], r['type'])], [
+        ('2026-08-01', 80000.0, 'INCOME'),
+        ('2026-08-02', 20000.0, 'EXPENSE'),
+        ('2026-08-05', 4500.5, 'EXPENSE'),
+        ('2026-08-10', 1800.0, 'EXPENSE'),
+      ]);
+      expect([for (final r in rows.take(3)) r['suggest_source']], everyElement('FILE'), reason: 'the example categories exist');
+      expect(rows.every((r) => r['needs_review'] == false && isTemplateExample(r['description'])), isTrue);
+    }
+    expect(isTemplateExample('Rent for example'), isFalse);
   });
 
   test('unsupported files say what to do', () async {

@@ -99,6 +99,8 @@ In this mode:
   account digits, the note and the receipt's own date and time. The payment
   then waits in the review inbox like the others.
 - **Import (More → Import), read on the phone, nothing uploaded:**
+  - A sample template (Excel or CSV) can be saved from the screen and filled in.
+    Its example rows start unticked. Holdings start on Zerodha Console.
   - Bank statements as CSV, Excel (.xlsx, and bank ".xls" downloads that are
     really web pages) or PDF. Typed PDFs are read with PDFium (pdfrx);
     scanned pages are read with ML Kit's offline text recognition. A PDF
