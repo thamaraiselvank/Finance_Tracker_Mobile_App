@@ -33,7 +33,7 @@ class MoneyScreen extends StatelessWidget {
       child: const Scaffold(
         appBar: AppScaffoldBar(
           title: 'Money',
-          bottom: TabBar(tabs: [Tab(text: 'Transactions'), Tab(text: 'Budgets'), Tab(text: 'Accounts')]),
+          bottom: TabBar(padding: EdgeInsets.symmetric(horizontal: 12), tabs: [Tab(text: 'Activity'), Tab(text: 'Budgets'), Tab(text: 'Accounts')]),
         ),
         body: TabBarView(children: [TransactionsTab(), BudgetsTab(), AccountsTab()]),
       ),
@@ -288,7 +288,7 @@ class _AccountsTabState extends State<AccountsTab> with AutomaticKeepAliveClient
     super.build(context);
     final state = context.watch<AppState>();
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Account')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Account')),
       body: AsyncView<List<Map<String, dynamic>>>(
         key: _viewKey,
         load: _load,

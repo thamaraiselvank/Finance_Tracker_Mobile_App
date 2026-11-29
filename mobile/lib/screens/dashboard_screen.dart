@@ -1,18 +1,23 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../capture/sms_sync.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
+import '../core/month_math.dart';
 import '../core/pro.dart';
 import '../core/theme.dart';
+import '../core/ui_prefs.dart';
 import '../widgets/common.dart';
+import '../widgets/pieces.dart';
 import '../widgets/transaction_tile.dart';
 import 'essentials_screen.dart';
 import 'insights_screen.dart';
 import 'trends_screen.dart';
 import 'review_inbox_screen.dart';
-import 'home_shell.dart';
+import 'home_hero.dart';
+import 'story_screen.dart';
 import 'schedules_screen.dart';
 
 /// Top 4 expense categories this month as labelled bars.
@@ -32,7 +37,6 @@ class _TopSpending extends StatelessWidget {
     }
     final sorted = byCat.entries.toList()..sort((a, b) => b.value.$1.compareTo(a.value.$1));
     final sum = total > 0 ? total : sorted.fold<double>(0, (s, e) => s + e.value.$1);
-    const fallback = [Color(0xFF10B981), Color(0xFF0EA5E9), Color(0xFFF59E0B), Color(0xFF8B5CF6)];
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -47,7 +51,7 @@ class _TopSpending extends StatelessWidget {
                   SizedBox(width: 44, child: Text(percent(sum > 0 ? sorted[i].value.$1 / sum * 100 : 0, digits: 0), textAlign: TextAlign.right)),
                 ]),
                 const SizedBox(height: 4),
-                ProgressBar(value: sum > 0 ? sorted[i].value.$1 / sum : 0, color: parseHexColor(sorted[i].value.$2, fallback[i])),
+                ProgressBar(value: sum > 0 ? sorted[i].value.$1 / sum : 0, color: blockColors[i].$1),
               ]),
             ),
         ]),
@@ -69,18 +73,29 @@ class DashboardData {
 
   /// Comparisons (phone-only version; empty in the cloud version).
   final Map<String, dynamic> trends;
-  DashboardData(this.wealth, this.cashflow, this.goals, this.debts, this.insurance, this.monthTransactions, this.occurrences, this.health, this.insights, this.trends);
+
+  /// Last month's transactions (is there a story to tell?).
+  final List<Map<String, dynamic>> lastMonth;
+  DashboardData(this.wealth, this.cashflow, this.goals, this.debts, this.insurance, this.monthTransactions, this.occurrences, this.health, this.insights, this.trends, this.lastMonth);
 }
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, required this.onNavigate});
+  const DashboardScreen({super.key, required this.onNavigate, this.onInbox});
   final ValueChanged<int> onNavigate;
 
+  /// Opens the inbox the way the middle button does.
+  final VoidCallback? onInbox;
+
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  State<DashboardScreen> createState() => DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class DashboardScreenState extends State<DashboardScreen> {
+  final _view = GlobalKey<AsyncViewState<DashboardData>>();
+
+  /// Reads everything again (payments were added on another screen).
+  void reload() => _view.currentState?.reload();
+
   Future<DashboardData> _load() async {
     final s = context.services;
     // Each section degrades gracefully if it fails, like the web app.
@@ -115,25 +130,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
       )),
       safeList(s.schedules.occurrences(
         start: DateTime(now.year, now.month, 1),
-        end: now.add(const Duration(days: 7)),
+        // To the end of the month (bills still to come), and at least a week.
+        end: [now.add(const Duration(days: 7)), DateTime(now.year, now.month + 1, 0)].reduce((a, b) => a.isAfter(b) ? a : b),
       )),
       safe(s.essentials.healthCheck()),
+      safeList(s.transactions.list(start: DateTime(now.year, now.month - 1), end: DateTime(now.year, now.month, 0), limit: 1)),
       if (s.insights != null) safeList(s.insights!.list()),
       if (s.insights != null) safe(s.insights!.trends()),
     ]);
     return DashboardData(results[0], results[1], results[2], results[3], results[4], results[5], results[6], results[7],
-        results.length > 8 ? results[8] as List<Map<String, dynamic>> : const [], results.length > 9 ? results[9] as Map<String, dynamic> : const {});
+        results.length > 9 ? results[9] as List<Map<String, dynamic>> : const [], results.length > 10 ? results[10] as Map<String, dynamic> : const {},
+        results[8] as List<Map<String, dynamic>>);
   }
 
   /// Overdue (this month) and not-yet-done items in the next 7 days.
-  List<Map<String, dynamic>> _dueSoon(List<Map<String, dynamic>> occ) =>
-      occ.where((o) => o['status'] == 'overdue' || o['status'] == 'upcoming').toList();
-
-  String _greeting() {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
+  List<Map<String, dynamic>> _dueSoon(List<Map<String, dynamic>> occ) {
+    final last = DateTime.now().add(const Duration(days: 7));
+    return occ.where((o) => (o['status'] == 'overdue' || o['status'] == 'upcoming') && !(toDate(o['occurrence_date'])?.isAfter(last) ?? false)).toList();
   }
 
   @override
@@ -141,14 +154,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final state = context.watch<AppState>();
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_greeting(), style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
-          Text(state.displayName, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-        ]),
-        actions: const [HideAmountsButton()],
-      ),
       body: AsyncView<DashboardData>(
+        key: _view,
         load: _load,
         builder: (context, d, reload) {
           final income = toDouble(d.cashflow['total_income']);
@@ -171,9 +178,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final lastRate = before != null && toDouble(before['income']) > 0 ? toDouble(before['saved']) / toDouble(before['income']) * 100 : null;
           void openTrends() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProGate(feature: ProFeature.trends, child: TrendsScreen()))).then((_) => reload());
 
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 96), children: [
-            _CaptureBanner(onReturn: reload),
-            _NetWorthCard(wealth: d.wealth, trends: d.trends),
+          final now = DateTime.now();
+          final pace = MonthPace.of(now: now, expenses: d.monthTransactions, limit: monthlyLimit(context), occurrences: d.occurrences);
+          final challenge = context.watch<UiPrefs?>()?.challenge;
+          final bill = _dueSoon(d.occurrences).firstOrNull;
+
+          final body = <Widget>[
+            const SizedBox(height: 16),
+            _CaptureBanner(onReturn: reload, onOpen: widget.onInbox),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (d.lastMonth.isNotEmpty) ...[
+                  Expanded(child: _StoryTile(month: DateTime(now.year, now.month - 1), onReturn: reload)),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: challenge != null && challenge.isFor(now)
+                      ? _ChallengeTile(challenge: challenge, pace: pace, expenses: d.monthTransactions)
+                      : _NoSpendTile(days: pace.noSpendDays),
+                ),
+              ]),
+            ),
+            if (bill != null) ...[const SizedBox(height: 12), _BillTicket(bill: bill, onPaid: reload)],
+            const SizedBox(height: 12),
+            Pressable(onTap: () => widget.onNavigate(2), child: _NetWorthCard(wealth: d.wealth, trends: d.trends)),
             SectionHeader('This month', trailing: d.trends.isEmpty ? null : TextButton(onPressed: openTrends, child: const Text('Compare'))),
             StatGrid(children: [
               StatTile(label: 'Income', value: state.money.compact(income, hidden: state.hideAmounts), color: AppColors.income, icon: Icons.south_west, subtitle: vs('income', income)),
@@ -272,6 +300,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     : Column(children: recent.take(6).map((t) => TransactionTile(tx: t)).toList()),
               ),
             ),
+            const SizedBox(height: 40),
+          ];
+          return ListView(padding: EdgeInsets.zero, children: [
+            SpendHero(pace: pace, expenses: d.monthTransactions, onMore: () => widget.onNavigate(4)),
+            for (final w in body) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w),
           ]);
         },
       ),
@@ -282,25 +315,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
 /// Phone-only version: "N payments to review", or an invitation to turn on
 /// reading bank SMS. Hidden in the cloud version.
 class _CaptureBanner extends StatelessWidget {
-  const _CaptureBanner({required this.onReturn});
+  const _CaptureBanner({required this.onReturn, this.onOpen});
   final VoidCallback onReturn;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final sync = context.watch<SmsSync?>();
     if (sync == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
 
     Future<void> open() async {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewInboxScreen()));
+      if (onOpen != null) return onOpen!();
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewInboxScreen(cards: true)));
       onReturn();
     }
 
     final (IconData icon, String title, String subtitle) = switch (sync) {
       _ when sync.pendingCount > 0 => (
           Icons.inbox,
-          '${sync.pendingCount} payment${sync.pendingCount == 1 ? '' : 's'} to review',
-          'Swipe to add them to Money in seconds',
+          'new payment${sync.pendingCount == 1 ? '' : 's'} to sort',
+          'Swipe through ${sync.pendingCount == 1 ? 'it' : 'them'} in seconds',
         ),
       _ when sync.scanning => (Icons.sms_outlined, 'Reading bank SMS…', 'New payments will appear for review'),
       _ when sync.supported && !sync.granted => (
@@ -311,15 +345,23 @@ class _CaptureBanner extends StatelessWidget {
       _ => (Icons.inbox_outlined, '', ''),
     };
     if (title.isEmpty) return const SizedBox.shrink();
-    return Card(
-      color: theme.colorScheme.primaryContainer,
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: Icon(icon, color: theme.colorScheme.onPrimaryContainer),
-        title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onPrimaryContainer)),
-        subtitle: Text(subtitle, style: TextStyle(color: theme.colorScheme.onPrimaryContainer)),
-        trailing: Icon(Icons.chevron_right, color: theme.colorScheme.onPrimaryContainer),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Block(
+        color: Look.sun,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
         onTap: open,
+        child: Row(children: [
+          if (sync.pendingCount > 0) Text('${sync.pendingCount}', style: figure(40, color: Look.onSun)) else Icon(icon, color: Look.onSun, size: 30),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(color: Look.onSun, fontWeight: FontWeight.w700, fontSize: 16)),
+              Text(subtitle, style: const TextStyle(color: Look.onSun, fontSize: 13)),
+            ]),
+          ),
+          const Icon(Icons.arrow_forward, color: Look.onSun),
+        ]),
       ),
     );
   }
@@ -399,10 +441,10 @@ class _NetWorthCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(colors: [Color(0xFF059669), Color(0xFF0E7490)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(22),
+        color: Look.of(context).wealth,
       ),
-      child: DefaultTextStyle(
+      child: DefaultTextStyle.merge(
         style: const TextStyle(color: Colors.white),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Net worth', style: TextStyle(color: Colors.white70)),
@@ -410,7 +452,7 @@ class _NetWorthCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(state.money.format(wealth['net_worth'], hidden: state.hideAmounts),
-                style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
+                style: figure(32, color: Colors.white)),
           ),
           const SizedBox(height: 16),
           Row(children: [
@@ -420,7 +462,7 @@ class _NetWorthCard extends StatelessWidget {
           ]),
           if (_growth(state) case final growth?) ...[
             const SizedBox(height: 12),
-            Text(growth, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+            Text(growth, style: const TextStyle(color: Look.sun, fontWeight: FontWeight.w600, fontSize: 13)),
           ],
         ]),
       ),
@@ -466,6 +508,116 @@ class _SnapshotRow extends StatelessWidget {
         if (progress != null) ...[const SizedBox(height: 6), ProgressBar(value: progress!)],
       ]),
       trailing: Text(trailing, style: const TextStyle(fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// Last month, told in a few pages.
+class _StoryTile extends StatelessWidget {
+  const _StoryTile({required this.month, required this.onReturn});
+  final DateTime month;
+  final VoidCallback onReturn;
+
+  @override
+  Widget build(BuildContext context) => Block(
+        color: Look.blue,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StoryScreen(month: month))).then((_) => onReturn()),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          const Icon(Icons.auto_stories_outlined, color: Look.sun, size: 28),
+          const SizedBox(height: 14),
+          Text('Your ${DateFormat('MMMM').format(month)} story', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
+        ]),
+      );
+}
+
+class _NoSpendTile extends StatelessWidget {
+  const _NoSpendTile({required this.days});
+  final int days;
+
+  @override
+  Widget build(BuildContext context) => Block(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text('$days', style: figure(34, color: Look.of(context).ink)),
+          const SizedBox(height: 10),
+          Text('no-spend day${days == 1 ? '' : 's'} this month', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
+        ]),
+      );
+}
+
+/// What the user chose to try this month, and how it is going.
+class _ChallengeTile extends StatelessWidget {
+  const _ChallengeTile({required this.challenge, required this.pace, required this.expenses});
+  final Challenge challenge;
+  final MonthPace pace;
+  final List<Map<String, dynamic>> expenses;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final look = Look.of(context);
+    final p = challenge.progress(pace, expenses);
+    final days = challenge.kind == 'no_spend';
+    final done = days && p.value >= challenge.target;
+    final String note = done
+        ? 'Done. Well played!'
+        : days
+            ? '${p.value.round()} of ${challenge.target.round()} so far'
+            : p.ok
+                ? '${state.money.compact(p.value, hidden: state.hideAmounts)} so far'
+                : 'Over by ${state.money.compact(p.value - challenge.target, hidden: state.hideAmounts)}';
+    final color = done ? AppColors.income : (p.ok ? AppColors.brand : AppColors.expense);
+    return Block(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(challenge.title(state.money, hidden: state.hideAmounts), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.3)),
+        const SizedBox(height: 10),
+        ProgressBar(value: p.fraction, color: color),
+        const SizedBox(height: 6),
+        Text(note, style: TextStyle(fontSize: 13, color: look.mute)),
+      ]),
+    );
+  }
+}
+
+/// The next bill, like a ticket, with its button.
+class _BillTicket extends StatelessWidget {
+  const _BillTicket({required this.bill, required this.onPaid});
+  final Map<String, dynamic> bill;
+  final VoidCallback onPaid;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final look = Look.of(context);
+    final date = toDate(bill['occurrence_date']) ?? DateTime.now();
+    final income = bill['flow_type'] == 'INCOME';
+    final now = DateTime.now();
+    final days = DateTime(date.year, date.month, date.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+    final when = days < 0 ? 'overdue' : (days == 0 ? 'due today' : (days == 1 ? 'due tomorrow' : 'due in $days days'));
+    return Block(
+      padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+      child: Row(children: [
+        SizedBox(
+          width: 48,
+          child: Column(children: [
+            Text(DateFormat('EEE').format(date).toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.expense)),
+            Text('${date.day}', style: figure(26, color: look.ink)),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(bill['description'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            Text('${state.money.format(bill['amount'], hidden: state.hideAmounts)} $when', style: TextStyle(fontSize: 13, color: look.mute)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          onPressed: () async {
+            if (await markOccurrenceDone(context, bill)) onPaid();
+          },
+          child: Text(income ? 'Received' : 'Mark paid'),
+        ),
+      ]),
     );
   }
 }

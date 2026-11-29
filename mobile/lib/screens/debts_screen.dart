@@ -51,7 +51,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: const AppScaffoldBar(title: 'Debts & loans'),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Debt')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Debt')),
       body: AsyncView<_DebtsData>(
         key: _viewKey,
         load: _load,

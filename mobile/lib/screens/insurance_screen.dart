@@ -52,7 +52,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: const AppScaffoldBar(title: 'Insurance'),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Policy')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Policy')),
       body: AsyncView<_InsuranceData>(
         key: _viewKey,
         load: _load,

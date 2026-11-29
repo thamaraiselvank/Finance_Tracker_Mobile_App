@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -11,6 +12,13 @@ val keystoreProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+
+// "Finverse UI" is the redesign, as a second app next to the normal one:
+// flutter build apk --dart-define=FINVERSE_VARIANT=ui
+val isUiVariant = (project.findProperty("dart-defines") as String? ?: "")
+    .split(",")
+    .filter { it.isNotEmpty() }
+    .any { String(Base64.getDecoder().decode(it)) == "FINVERSE_VARIANT=ui" }
 
 android {
     namespace = "com.finverse.finance_tracker_mobile"
@@ -30,7 +38,8 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.finverse.finance_tracker_mobile"
+        applicationId = "com.finverse.finance_tracker_mobile" + if (isUiVariant) ".ui" else ""
+        manifestPlaceholders["appLabel"] = if (isUiVariant) "Finverse UI" else "Finverse"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

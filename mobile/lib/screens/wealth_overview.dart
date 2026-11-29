@@ -23,8 +23,11 @@ const _accountTypes = {
 /// Net worth over time, with a choice of time frame (1M, 3M, 6M, 1Y, All),
 /// the change over that time, and an optional assets / debts view.
 class NetWorthTrendCard extends StatefulWidget {
-  const NetWorthTrendCard({super.key, required this.overview});
+  const NetWorthTrendCard({super.key, required this.overview, this.split = false});
   final Json overview;
+
+  /// Start with assets and debts shown.
+  final bool split;
 
   @override
   State<NetWorthTrendCard> createState() => _NetWorthTrendCardState();
@@ -35,7 +38,7 @@ const _ranges = {'1M': 30, '3M': 91, '6M': 182, '1Y': 365, 'All': null};
 
 class _NetWorthTrendCardState extends State<NetWorthTrendCard> {
   String _range = '3M';
-  bool _split = false;
+  late bool _split = widget.split;
 
   List<Json> get _history => (widget.overview['history'] as List).cast<Json>();
 
@@ -491,8 +494,8 @@ class AccountBalancesCard extends StatelessWidget {
 List<Widget> wealthOverviewSections(Json? overview) {
   if (overview == null) return const [];
   return [
-    const SectionHeader('Net worth over time'),
-    NetWorthTrendCard(overview: overview),
+    const SectionHeader('Assets and debts over time'),
+    NetWorthTrendCard(overview: overview, split: true),
     const SectionHeader('How healthy is it?'),
     WealthHealthCard(overview: overview),
     if ((overview['gainers'] as List).isNotEmpty ||

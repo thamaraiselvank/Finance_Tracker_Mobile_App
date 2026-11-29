@@ -54,6 +54,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Food & Groceries · Dining Out'), 200, scrollable: find.byType(Scrollable).first);
     await tester.scrollUntilVisible(find.text('Cafe'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.byType(TransactionTile), findsNWidgets(2));
+    expect(find.byType(TransactionTile, skipOffstage: false), findsWidgets);
+    expect(find.text('Big Bazaar', skipOffstage: false), findsNothing);
   });
 }

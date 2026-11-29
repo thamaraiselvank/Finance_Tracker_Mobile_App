@@ -217,7 +217,7 @@ class _AllSchedulesTabState extends State<_AllSchedulesTab> with AutomaticKeepAl
     super.build(context);
     final state = context.watch<AppState>();
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Recurring')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Recurring')),
       body: AsyncView<List<Map<String, dynamic>>>(
         key: _viewKey,
         load: () => context.services.schedules.list(),

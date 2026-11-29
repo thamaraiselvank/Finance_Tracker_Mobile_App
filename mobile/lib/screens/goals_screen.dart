@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../widgets/common.dart';
 import '../export/export_data.dart' show ExportSection;
 import 'export_screen.dart' show ExportButton;
+import 'goal_tank.dart';
 import 'money_screen.dart' show AppScaffoldBar;
 
 const goalTypes = {
@@ -132,7 +133,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
     final state = context.watch<AppState>();
     return Scaffold(
       appBar: const AppScaffoldBar(title: 'Goals', actions: [ExportButton(sections: {ExportSection.goals})]),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Goal')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Goal')),
       body: AsyncView<_GoalsData>(
         key: _viewKey,
         load: _load,
@@ -143,6 +144,10 @@ class _GoalsScreenState extends State<GoalsScreen> {
           final savedThisMonth = tracked.fold<double>(0, (s, g) => s + toDouble((g['saving_history'] as Map)['this_month']));
           final planThisMonth = tracked.fold<double>(0, (s, g) => s + toDouble((g['saving_history'] as Map)['plan']));
           return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 96), children: [
+            if (active.isNotEmpty) ...[
+              GoalTank(goals: active, onAdd: _contribute),
+              const SizedBox(height: 16),
+            ],
             StatGrid(children: [
               StatTile(label: 'Saved so far', value: state.money.compact(d.summary['total_current_amount'], hidden: state.hideAmounts), color: AppColors.income),
               StatTile(label: 'Total target', value: state.money.compact(d.summary['total_target_amount'], hidden: state.hideAmounts)),

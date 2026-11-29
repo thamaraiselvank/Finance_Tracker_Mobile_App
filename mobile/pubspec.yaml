@@ -92,6 +92,28 @@ flutter:
     - assets/tax/
     # Roboto (Apache License 2.0) for PDF reports: it has the rupee sign.
     - assets/fonts/
+    # Licences of the app fonts below.
+    - assets/ui_fonts/OFL-Figtree.txt
+    - assets/ui_fonts/OFL-BricolageGrotesque.txt
+
+  # App fonts (SIL Open Font License), bundled so nothing is downloaded.
+  fonts:
+    - family: Figtree
+      fonts:
+        - asset: assets/ui_fonts/Figtree-400.ttf
+          weight: 400
+        - asset: assets/ui_fonts/Figtree-500.ttf
+          weight: 500
+        - asset: assets/ui_fonts/Figtree-600.ttf
+          weight: 600
+        - asset: assets/ui_fonts/Figtree-700.ttf
+          weight: 700
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/ui_fonts/BricolageGrotesque-700.ttf
+          weight: 700
+        - asset: assets/ui_fonts/BricolageGrotesque-800.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

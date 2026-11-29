@@ -136,7 +136,7 @@ class SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Row(children: [
-        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 18))),
         ?trailing,
       ]),
     );
@@ -456,6 +456,7 @@ class SaveButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
         onPressed: busy ? null : onPressed,
         child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)) : Text(label),
       ),

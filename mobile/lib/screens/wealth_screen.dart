@@ -1,4 +1,3 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,10 +6,8 @@ import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
-import '../export/export_data.dart' show ExportSection;
-import 'export_screen.dart' show ExportButton;
-import 'money_screen.dart' show AppScaffoldBar;
 import 'schedules_screen.dart' show markOccurrenceDone;
+import 'wealth_hero.dart';
 import 'wealth_overview.dart';
 
 const assetClasses = {
@@ -51,11 +48,6 @@ String incomeFrequencyLabel(String? frequency, int interval) {
 String incomeSummary(Map<String, dynamic> income, Money money, {bool hidden = false}) =>
     '${incomeKinds[income['source_type']] ?? 'Income'} ${money.compact(income['amount'], hidden: hidden)} '
     '${incomeFrequencyLabel(income['frequency'] as String?, toInt(income['interval_count'], 1)).toLowerCase()}';
-
-const _chartColors = [
-  Color(0xFF10B981), Color(0xFF0EA5E9), Color(0xFFF59E0B), Color(0xFF8B5CF6),
-  Color(0xFFEC4899), Color(0xFF14B8A6), Color(0xFFF97316), Color(0xFF64748B),
-];
 
 class WealthScreen extends StatefulWidget {
   const WealthScreen({super.key});
@@ -115,8 +107,7 @@ class _WealthScreenState extends State<WealthScreen> {
     final state = context.watch<AppState>();
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: const AppScaffoldBar(title: 'Wealth', actions: [ExportButton(sections: {ExportSection.holdings})]),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Asset')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Asset')),
       body: AsyncView<Map<String, dynamic>>(
         key: _viewKey,
         load: _load,
@@ -125,9 +116,10 @@ class _WealthScreenState extends State<WealthScreen> {
             ..sort((a, b) => toDouble(b['total_current_value']).compareTo(toDouble(a['total_current_value'])));
           final hasEquity = classes.any((c) => c['asset_class'] == 'EQUITY');
           final pnl = toDouble(s['total_assets_pnl']);
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 96), children: [
+          final overview = s['overview'] as Map<String, dynamic>?;
+          final body = <Widget>[
+            const SizedBox(height: 16),
             StatGrid(children: [
-              StatTile(label: 'Net worth', value: state.money.compact(s['net_worth'], hidden: state.hideAmounts), icon: Icons.account_balance),
               StatTile(label: 'Total assets', value: state.money.compact(s['total_assets_current'], hidden: state.hideAmounts), subtitle: 'Includes account balances'),
               StatTile(label: 'Invested', value: state.money.compact(s['total_assets_invested'], hidden: state.hideAmounts)),
               StatTile(
@@ -146,48 +138,18 @@ class _WealthScreenState extends State<WealthScreen> {
                 onChanged: () => _viewKey.currentState?.reload(),
               ),
             ],
-            ...wealthOverviewSections(s['overview'] as Map<String, dynamic>?),
+            ...wealthOverviewSections(overview),
             if (classes.isNotEmpty) ...[
               const SectionHeader('Allocation'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(children: [
-                    SizedBox(
-                      width: 130,
-                      height: 130,
-                      child: PieChart(PieChartData(
-                        sectionsSpace: 2,
-                        centerSpaceRadius: 34,
-                        sections: [
-                          for (var i = 0; i < classes.length; i++)
-                            PieChartSectionData(
-                              value: toDouble(classes[i]['total_current_value']).clamp(0.0001, double.infinity),
-                              color: _chartColors[i % _chartColors.length],
-                              radius: 28,
-                              showTitle: false,
-                            ),
-                        ],
-                      )),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        for (var i = 0; i < classes.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 3),
-                            child: Row(children: [
-                              Container(width: 10, height: 10, decoration: BoxDecoration(color: _chartColors[i % _chartColors.length], shape: BoxShape.circle)),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text(assetClasses[classes[i]['asset_class']] ?? humanize(classes[i]['asset_class']), maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall)),
-                              Text(percent(classes[i]['allocation_percentage'], digits: 0), style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
-                            ]),
-                          ),
-                      ]),
-                    ),
-                  ]),
-                ),
-              ),
+              AllocationStrip(parts: [
+                for (final c in classes)
+                  (
+                    name: assetClasses[c['asset_class']] ?? humanize(c['asset_class'] as String?),
+                    value: toDouble(c['total_current_value']),
+                    share: toDouble(c['allocation_percentage']),
+                    note: toInt(c['count']) == 1 ? '1 holding' : '${toInt(c['count'])} holdings',
+                  ),
+              ]),
             ],
             SectionHeader(
               'Holdings',
@@ -240,6 +202,10 @@ class _WealthScreenState extends State<WealthScreen> {
                 label: 'Delete all assets (${classes.fold<int>(0, (s, c) => s + toInt(c['count']))})',
                 onPressed: () => _deleteAllAssets(classes.fold<int>(0, (s, c) => s + toInt(c['count']))),
               ),
+          ];
+          return ListView(padding: const EdgeInsets.only(bottom: 96), children: [
+            WealthHero(summary: s, history: ((overview?['history'] as List?) ?? const []).cast<Map<String, dynamic>>()),
+            for (final w in body) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w),
           ]);
         },
       ),

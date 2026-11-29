@@ -14,7 +14,7 @@
          the Android Keystore, which is not backed up, so an auto-restored copy
          could never be opened. Finverse has its own encrypted backup instead. -->
     <application
-        android:label="Finverse"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"
@@ -41,12 +41,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- "Share to Finverse": payment screenshots and payment text. -->
-            <intent-filter android:label="Add to Finverse">
+            <intent-filter android:label="Add to ${appLabel}">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="image/*"/>
             </intent-filter>
-            <intent-filter android:label="Add to Finverse">
+            <intent-filter android:label="Add to ${appLabel}">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>
@@ -56,7 +56,7 @@
              turns on Notification access for Finverse in Android Settings). -->
         <service
             android:name=".PaymentNotificationListener"
-            android:label="Finverse payment capture"
+            android:label="${appLabel} payment capture"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>

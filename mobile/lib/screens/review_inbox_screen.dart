@@ -11,6 +11,7 @@ import '../core/pro.dart';
 import '../core/theme.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
+import '../widgets/pieces.dart';
 import 'capture_rules_screen.dart';
 
 /// Payments captured from bank SMS, payment-app notifications and shared
@@ -21,7 +22,10 @@ import 'capture_rules_screen.dart';
 /// treat every payment like it the same way. Long-press (or "Select") picks
 /// several payments to add or ignore together; "Ignore all" clears the inbox.
 class ReviewInboxScreen extends StatefulWidget {
-  const ReviewInboxScreen({super.key});
+  const ReviewInboxScreen({super.key, this.cards = false});
+
+  /// Start with one big card at a time (else the list).
+  final bool cards;
 
   @override
   State<ReviewInboxScreen> createState() => _ReviewInboxScreenState();
@@ -34,6 +38,13 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
   String? _error;
   bool _confirmingAll = false;
   SmsSync? _sync;
+
+  /// One big card at a time.
+  late bool _deck = widget.cards;
+
+  /// Last payment sorted as a big card. Its Undo is at the top: a message at
+  /// the bottom would cover the Add and Ignore buttons.
+  String? _undoable;
 
   /// Choosing several payments at once (tick boxes on the cards).
   bool _selecting = false;
@@ -173,12 +184,36 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     }
   }
 
+  /// Big card: adds or ignores it. True when it is done and can leave.
+  Future<bool> _decide(Json item, {required bool add}) async {
+    final id = item['id'] as String;
+    try {
+      if (!add) {
+        await _capture.ignore(id);
+        return true;
+      }
+      if (!await _mayAdd()) return false;
+      if (item['account_id'] == null && await _pickAccount(item) == null) return false;
+      await _capture.confirm(id);
+      HapticFeedback.mediumImpact();
+      return true;
+    } catch (e) {
+      if (mounted) context.showSnack(e.toString(), error: true);
+      return false;
+    }
+  }
+
   void _afterSwipe(Json item, DismissDirection direction) {
     setState(() {
       _items?.removeWhere((i) => i['id'] == item['id']);
       _reviewed++;
     });
-    _snack(direction == DismissDirection.startToEnd ? 'Added to Money' : 'Ignored · not counted', undoId: item['id'] as String);
+    if (_deck && (_items ?? const []).isNotEmpty) {
+      setState(() => _undoable = item['id'] as String);
+    } else {
+      _undoable = null;
+      _snack(direction == DismissDirection.startToEnd ? 'Added to Money' : 'Ignored · not counted', undoId: item['id'] as String);
+    }
     _load();
   }
 
@@ -366,6 +401,11 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     if (changed == true) await _load();
   }
 
+  static final _small = OutlinedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    textStyle: const TextStyle(fontFamily: bodyFont, fontWeight: FontWeight.w600, fontSize: 14),
+  );
+
   void _openRules() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProGate(feature: ProFeature.rules, child: CaptureRulesScreen()))).then((_) => _load());
 
   @override
@@ -375,6 +415,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     final items = _items;
     final readyCount = (items ?? []).where((i) => i['account_id'] != null).length;
     final theme = Theme.of(context);
+    final deck = _deck && !_selecting && _error == null && (items ?? []).isNotEmpty;
     return Scaffold(
       appBar: _selecting
           ? AppBar(
@@ -388,8 +429,23 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
               ],
             )
           : AppBar(
-              title: const Text('Review inbox'),
+              title: Text(deck ? '${items!.length} to sort' : 'Review inbox'),
               actions: [
+                if (deck && _undoable != null)
+                  TextButton(
+                    onPressed: () {
+                      final id = _undoable!;
+                      setState(() => _undoable = null);
+                      _undo([id]);
+                    },
+                    child: const Text('Undo'),
+                  ),
+                if ((items ?? []).isNotEmpty)
+                  IconButton(
+                    tooltip: deck ? 'See as a list' : 'One at a time',
+                    onPressed: () => setState(() => _deck = !_deck),
+                    icon: Icon(deck ? Icons.view_agenda_outlined : Icons.style_outlined),
+                  ),
                 if (_confirmingAll)
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 14),
@@ -430,7 +486,17 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
         onIgnore: () => _ignoreMany(_chosen),
         onAdd: () => _addMany(_chosen),
       ) : null,
-      body: RefreshIndicator(
+      body: deck
+          ? _Deck(
+              items: items!,
+              reviewed: _reviewed,
+              decide: (item, add) => _decide(item, add: add),
+              onGone: (item, add) => _afterSwipe(item, add ? DismissDirection.startToEnd : DismissDirection.endToStart),
+              onEdit: _edit,
+              onCategory: _teach,
+              onAccount: _pickAccount,
+            )
+          : RefreshIndicator(
         onRefresh: () async {
           await sync?.scan(force: true);
           await notifications?.refresh();
@@ -479,6 +545,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
               Row(children: [
                 Expanded(
                   child: OutlinedButton.icon(
+                    style: _small,
                     onPressed: _confirmingAll ? null : _ignoreAll,
                     icon: const Icon(Icons.do_not_disturb_on_outlined, size: 18),
                     label: const Text('Ignore all'),
@@ -487,6 +554,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
+                    style: _small,
                     onPressed: _confirmingAll ? null : () => _startSelecting(),
                     icon: const Icon(Icons.checklist, size: 18),
                     label: const Text('Choose'),
@@ -541,6 +609,285 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
               ),
           ],
         ]),
+      ),
+    );
+  }
+}
+
+/// One payment at a time: drag it right to add, left to ignore.
+class _Deck extends StatefulWidget {
+  const _Deck({required this.items, required this.reviewed, required this.decide, required this.onGone, required this.onEdit, required this.onCategory, required this.onAccount});
+  final List<Json> items;
+  final int reviewed;
+
+  /// Does it; true when the card can leave.
+  final Future<bool> Function(Json item, bool add) decide;
+  final void Function(Json item, bool add) onGone;
+  final void Function(Json item) onEdit, onCategory;
+  final void Function(Json item) onAccount;
+
+  @override
+  State<_Deck> createState() => _DeckState();
+}
+
+class _DeckState extends State<_Deck> with SingleTickerProviderStateMixin {
+  late final AnimationController _move = AnimationController.unbounded(vsync: this);
+  bool _busy = false, _armed = false;
+
+  /// Already sorted but still in the list for a moment while it reloads.
+  String? _gone;
+
+  List<Json> get _left => [for (final i in widget.items) if (i['id'] != _gone) i];
+
+  @override
+  void didUpdateWidget(_Deck old) {
+    super.didUpdateWidget(old);
+    // Once the list no longer has it, an Undo may bring the same card back.
+    if (_gone != null && !widget.items.any((i) => i['id'] == _gone)) _gone = null;
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go(bool add) async {
+    if (_busy || _left.isEmpty) return;
+    final item = _left.first;
+    setState(() => _busy = true);
+    final ok = await widget.decide(item, add);
+    if (!mounted) return;
+    final fast = reduceMotion(context);
+    if (ok) {
+      await _move.animateTo((add ? 1 : -1) * MediaQuery.sizeOf(context).width * 1.2, duration: Duration(milliseconds: fast ? 1 : 230), curve: Curves.easeOut);
+      if (!mounted) return;
+      _gone = item['id'] as String;
+      _move.value = 0;
+      widget.onGone(item, add);
+    } else {
+      await _move.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOutBack);
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _armed = false;
+      });
+    }
+  }
+
+  void _drag(DragUpdateDetails d) {
+    if (_busy) return;
+    _move.value += d.delta.dx;
+    final armed = _move.value.abs() > 100;
+    if (armed != _armed) {
+      if (armed) HapticFeedback.selectionClick();
+      setState(() => _armed = armed);
+    }
+  }
+
+  void _drop(DragEndDetails d) {
+    if (_busy) return;
+    final v = d.primaryVelocity ?? 0;
+    if (_move.value.abs() > 100 || (v.abs() > 900 && v.sign == _move.value.sign)) {
+      _go(_move.value > 0);
+    } else {
+      setState(() => _armed = false);
+      _move.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOutBack);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final left = _left;
+    if (left.isEmpty) return const SizedBox.shrink();
+    final total = widget.reviewed + widget.items.length;
+    return SafeArea(
+      top: false,
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: total <= 14
+              ? Row(children: [
+                  for (var i = 0; i < total; i++)
+                    Expanded(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        height: 8,
+                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                        decoration: BoxDecoration(
+                          color: i < widget.reviewed ? AppColors.brand : (i == widget.reviewed ? Look.sun : look.track),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                ])
+              : ProgressBar(value: widget.reviewed / total, color: AppColors.brand),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            child: LayoutBuilder(
+              builder: (context, box) => Center(
+                child: SizedBox(
+                  height: box.maxHeight.clamp(0, 470),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    if (left.length > 2)
+                      Positioned(left: 26, right: 26, top: 26, bottom: -12, child: DecoratedBox(decoration: BoxDecoration(color: look.track, borderRadius: BorderRadius.circular(30)))),
+                    if (left.length > 1)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        top: 14,
+                        bottom: -2,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(color: Color.alphaBlend(look.card.withValues(alpha: 0.55), look.track), borderRadius: BorderRadius.circular(30)),
+                        ),
+                      ),
+                    Positioned.fill(
+                      child: GestureDetector(
+                        onHorizontalDragUpdate: _drag,
+                        onHorizontalDragEnd: _drop,
+                        onTap: _busy ? null : () => widget.onEdit(left.first),
+                        child: AnimatedBuilder(
+                          animation: _move,
+                          builder: (context, _) => Transform.translate(
+                            offset: Offset(_move.value, 0),
+                            child: Transform.rotate(
+                              angle: _move.value / 1400,
+                              child: _BigCard(
+                                key: ValueKey(left.first['id']),
+                                item: left.first,
+                                lean: (_move.value / 100).clamp(-1.0, 1.0),
+                                onCategory: () => widget.onCategory(left.first),
+                                onAccount: () => widget.onAccount(left.first),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          child: Row(children: [
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: look.card, foregroundColor: look.ink, minimumSize: const Size(64, 58), textStyle: const TextStyle(fontFamily: bodyFont, fontWeight: FontWeight.w700, fontSize: 17)),
+                onPressed: _busy ? null : () => _go(false),
+                child: const Text('Ignore'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(64, 58), textStyle: const TextStyle(fontFamily: bodyFont, fontWeight: FontWeight.w700, fontSize: 17)),
+                onPressed: _busy ? null : () => _go(true),
+                child: const Text('Add'),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The card on top of the deck. [lean] is -1 (ignore) to 1 (add).
+class _BigCard extends StatelessWidget {
+  const _BigCard({super.key, required this.item, required this.lean, required this.onCategory, required this.onAccount});
+  final Json item;
+  final double lean;
+  final VoidCallback onCategory, onAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final theme = Theme.of(context);
+    final look = Look.of(context);
+    final into = (item['direction'] ?? (item['type'] == 'INCOME' ? 'IN' : 'OUT')) == 'IN';
+    final transfer = item['type'] == 'TRANSFER';
+    final at = DateTime.tryParse(item['occurred_at']?.toString() ?? '')?.toLocal();
+    final category = item['category_name'] as String?;
+    final sub = item['subcategory_name'] as String?;
+    final seen = ((item['seen_via'] as List?) ?? const []).cast<Json>();
+    final reason = category == null && item['suggest_source'] != 'USER' ? null : _reason(item, theme);
+    final tint = lean >= 0 ? AppColors.income : AppColors.expense;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 14),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(tint.withValues(alpha: 0.2 * lean.abs()), look.card),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 6, children: [
+                  for (final s in seen) _Badge(icon: _sourceBadge(s).$1, label: _sourceBadge(s).$2, color: look.mute),
+                  if (at != null) Text(DateFormat('d MMM, h:mm a').format(at), style: TextStyle(fontSize: 13, color: look.mute)),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(item['description'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${into ? '+' : '−'}${state.money.format(item['amount'], hidden: state.hideAmounts)}',
+                      style: figure(58, color: transfer ? AppColors.info : (into ? AppColors.income : look.ink)),
+                    ),
+                  ),
+                  if (transfer) const Text('own money', style: TextStyle(color: AppColors.info, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(spacing: 8, runSpacing: 2, children: [
+                  ActionChip(
+                    avatar: Icon(category == null ? Icons.label_outline : Icons.label, size: 18, color: look.ink),
+                    label: Text(category == null ? (transfer ? 'Own money' : 'Add category') : (sub == null ? category : '$category · $sub')),
+                    onPressed: onCategory,
+                  ),
+                  ActionChip(
+                    avatar: Icon(Icons.account_balance_outlined, size: 18, color: item['account_name'] == null ? AppColors.warning : look.ink),
+                    label: Text(item['account_name'] as String? ?? 'Choose account'),
+                    onPressed: onAccount,
+                  ),
+                ]),
+                const SizedBox(height: 4),
+                Row(children: [
+                  if (reason != null) ...[
+                    Icon(reason.$1, size: 15, color: look.mute),
+                    const SizedBox(width: 5),
+                    Expanded(child: Text(reason.$2, style: TextStyle(fontSize: 13, color: look.mute))),
+                  ] else
+                    const Spacer(),
+                  TextButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Original message'),
+                        content: SelectableText(item['raw_text']?.toString() ?? ''),
+                        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+                      ),
+                    ),
+                    child: const Text('Message'),
+                  ),
+                ]),
+              ]),
+            ]),
+          ),
+        ),
       ),
     );
   }
@@ -624,33 +971,35 @@ class _CaughtUp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 8),
-      child: Column(children: [
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Block(
+        color: Look.of(context).hero,
+        radius: 30,
+        padding: const EdgeInsets.fromLTRB(26, 30, 26, 30),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TweenAnimationBuilder<double>(
           tween: Tween(begin: celebrate ? 0 : 1, end: 1),
           duration: const Duration(milliseconds: 700),
           curve: Curves.elasticOut,
           builder: (_, v, child) => Transform.scale(scale: v, child: child),
-          child: CircleAvatar(
-            radius: 36,
-            backgroundColor: AppColors.income.withValues(alpha: 0.14),
-            child: const Icon(Icons.done_all, size: 36, color: AppColors.income),
+          child: const CircleAvatar(
+            radius: 34,
+            backgroundColor: Look.sun,
+            child: Icon(Icons.check_rounded, size: 40, color: Look.onSun),
           ),
         ),
         const SizedBox(height: 16),
-        Text('All caught up', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        Text('All caught up', style: figure(34, color: Colors.white)),
         const SizedBox(height: 8),
         Text(
           celebrate
               ? 'You reviewed $reviewed payment${reviewed == 1 ? '' : 's'}. New bank and UPI payments will appear here.'
               : 'New bank and UPI payments appear here automatically. Swipe right to add one to Money, left to ignore it.\n\n'
                   'Missing one? Share the payment screenshot to Finverse from your gallery or payment app.',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline),
+          style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.45),
         ),
-      ]),
+      ])),
     );
   }
 }
@@ -715,7 +1064,7 @@ class _PendingCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       shape: selected
-          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: theme.colorScheme.primary, width: 2))
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: theme.colorScheme.primary, width: 2))
           : null,
       color: selected ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35) : null,
       child: InkWell(
@@ -723,7 +1072,7 @@ class _PendingCard extends StatelessWidget {
         onLongPress: onLongPress,
         child: IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(width: 5, color: color),
+            const SizedBox(width: 4),
             if (selecting)
               Padding(
                 padding: const EdgeInsets.only(left: 4),
@@ -815,7 +1164,7 @@ class _Badge extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
-          Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w600)),
+          Flexible(child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w600))),
         ]),
       );
 }

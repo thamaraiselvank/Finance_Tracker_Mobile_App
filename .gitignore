@@ -26,3 +26,5 @@ signing/
 *.keystore
 mobile/android/key.properties
 
+# Test APKs kept next to the released ones (too big for git)
+release/Finverse-UI-*.apk

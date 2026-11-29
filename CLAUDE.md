@@ -28,6 +28,7 @@ into a **local-first, offline app**:
 |---|---|---|
 | **Cloud** (current default) | `flutter build apk --release` | Old app: sign-in, live backend at Cloud Run, everything unlocked, AI advisor. No SMS/notification/share capture. |
 | **Local / offline** (the product) | `flutter build apk --release --dart-define=FINVERSE_MODE=local` | No login page: opens straight to Home (or onboarding the first time). Encrypted on-phone DB, optional app lock, capture, Free/Pro. |
+| **UI redesign** (branch `ui-redesign` only) | local build plus `--dart-define=FINVERSE_VARIANT=ui` | Installs next to the normal app as **Finverse UI** (`….finance_tracker_mobile.ui`, its own data). The user wants the normal offline APK left alone: build, copy to `release/Finverse-UI-changes.apk` (git-ignored), and restore the previous `app-release.apk`. |
 | Local + developer tools | add `--dart-define=FINVERSE_DEV=true` | Adds More → Developer → **Pretend Pro**. **Never** use this for the Play Store build. |
 
 - The mode is read in [mobile/lib/config.dart](mobile/lib/config.dart) (`AppConfig.isLocal`).
@@ -112,6 +113,15 @@ All work is on the **`local-first`** branch (pushed to origin). `main` still has
 | a386301 | — | Phone-test feedback: inbox Ignore all / choose several / 2-second Undo; passive income from holdings (asset-linked INCOME schedules, auto-add payouts); goal kinds for purchases + monthly saving tracker (schema v7: `goals.goal_kind`, Big purchases category); Money subcategory drill-down; net worth time frames; calculator charts |
 | 5c7b506 | fix | **PDF statement import rebuilt** (`statement_words.dart`, `layout_parser.dart`): PDFium reports each letter's ink, so `.`, `-` and `1` were splitting dates and amounts. Table is now found from value positions + running balance, not headings; tests make real PDFs (`test/import/pdf_statement_test.dart`) |
 | 18fcb61 | — | Import: sample statement template (`import/statement_template.dart`, Excel + CSV, example rows start unticked); holdings default to Zerodha Console |
+
+### Branch `ui-redesign` (not merged into `local-first`)
+New look from the user-approved design: `core/theme.dart` (`Look`, `figure`, bundled
+Figtree + Bricolage Grotesque), `widgets/pieces.dart` (ScrubBars, ScrubLine, treemap),
+`screens/home_hero.dart` (safe to spend; maths in `core/month_math.dart`, limit and
+challenge in `core/ui_prefs.dart`), `story_screen.dart`, `wealth_hero.dart`,
+`goal_tank.dart`, inbox cards (`ReviewInboxScreen(cards: true)`), bottom tabs with the
+inbox in the middle (More is behind the profile button on Home). Tests: `test/local/new_ui_test.dart`.
+Merge only when the user asks.
 
 Run `git log --stat` for the details. The commit messages describe each feature.
 

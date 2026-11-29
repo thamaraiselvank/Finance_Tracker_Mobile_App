@@ -11,16 +11,12 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../export/export_data.dart' show ExportSection;
 import '../widgets/common.dart';
+import '../widgets/pieces.dart';
 import '../widgets/transaction_tile.dart';
 import 'export_screen.dart' show ExportScreen;
 import 'money_screen.dart' show TransactionForm;
 
 enum _Period { month, year }
-
-const _palette = [
-  Color(0xFF10B981), Color(0xFF0EA5E9), Color(0xFFF59E0B), Color(0xFF8B5CF6),
-  Color(0xFFEC4899), Color(0xFF14B8A6), Color(0xFFF97316), Color(0xFF64748B),
-];
 
 /// Totals for one category inside the selected period.
 class CategorySlice {
@@ -44,7 +40,10 @@ class SubSlice {
 class _PeriodData {
   final List<Map<String, dynamic>> all;
   final Map<String, dynamic> previous;
-  _PeriodData(this.all, this.previous);
+
+  /// Month view: what each category may cost (only those with a budget).
+  final Map<String, double> budgets;
+  _PeriodData(this.all, this.previous, this.budgets);
 }
 
 /// Money → Transactions: month/year view with category breakdown,
@@ -92,7 +91,13 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
     // Load the whole period once; filtering and totals happen on the phone.
     final items = transactions.list(start: start, end: end, limit: 10000);
     final previous = transactions.summary(start: prevStart, end: prevEnd).catchError((_) => <String, dynamic>{});
-    return _PeriodData(await items, await previous);
+    final budgets = _period == _Period.month
+        ? await context.services.budgets.forMonth(_anchor.month, _anchor.year).catchError((_) => <Map<String, dynamic>>[])
+        : const <Map<String, dynamic>>[];
+    return _PeriodData(await items, await previous, {
+      for (final b in budgets)
+        if (toDouble(b['monthly_limit']) > 0) b['category_id'].toString(): toDouble(b['monthly_limit']),
+    });
   }
 
   void _reload() => _viewKey.currentState?.reload();
@@ -142,10 +147,9 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
       totals[key] = (name, (prev?.$2 ?? 0) + toDouble(t['amount']), (prev?.$3 ?? 0) + 1, t['category_color'] as String?);
     }
     final sorted = totals.entries.toList()..sort((a, b) => b.value.$2.compareTo(a.value.$2));
-    final used = <int>{};
     return [
       for (var i = 0; i < sorted.length; i++)
-        CategorySlice(sorted[i].key, sorted[i].value.$1, sorted[i].value.$2, sorted[i].value.$3, _sliceColor(sorted[i].value.$4, i, used)),
+        CategorySlice(sorted[i].key, sorted[i].value.$1, sorted[i].value.$2, sorted[i].value.$3, blockColors[i % blockColors.length].$1),
     ];
   }
 
@@ -162,14 +166,6 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
     final list = [for (final e in totals.entries) SubSlice(e.key, e.value.$1, e.value.$2, e.value.$3)]
       ..sort((a, b) => b.amount.compareTo(a.amount));
     return list;
-  }
-
-  /// Use the category's own colour unless another slice already took it.
-  Color _sliceColor(String? hex, int index, Set<int> used) {
-    var color = parseHexColor(hex, _palette[index % _palette.length]);
-    if (used.contains(color.toARGB32())) color = _palette[index % _palette.length];
-    used.add(color.toARGB32());
-    return color;
   }
 
   List<Map<String, dynamic>> _filtered(List<Map<String, dynamic>> txs) {
@@ -195,7 +191,7 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
   Widget build(BuildContext context) {
     super.build(context);
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Add')),
+      floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Add')),
       body: Column(children: [
         _PeriodBar(
           period: _period,
@@ -241,33 +237,18 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
 
     // Header widgets, then a lazily-built grouped list.
     final header = <Widget>[
-      StatGrid(children: [
-        StatTile(label: 'Income', value: state.money.compact(income, hidden: state.hideAmounts), color: AppColors.income, icon: Icons.south_west),
-        StatTile(
-          label: 'Expenses',
-          value: state.money.compact(expense, hidden: state.hideAmounts),
-          color: AppColors.expense,
-          icon: Icons.north_east,
-          subtitle: _changeText(expense, prevExpense),
-        ),
-        StatTile(label: 'Net savings', value: state.money.compact(net, hidden: state.hideAmounts), color: net >= 0 ? AppColors.income : AppColors.expense, subtitle: 'Savings rate ${percent(rate, digits: 0)}'),
-        StatTile(
-          label: _period == _Period.month ? 'Avg. spend / day' : 'Avg. spend / month',
-          value: state.money.compact(_period == _Period.month ? expense / daysElapsed : expense / (_isLatest ? today.month : 12), hidden: state.hideAmounts),
-          icon: Icons.speed,
-          subtitle: '${all.length} transactions',
-        ),
-      ]),
-      if (_period == _Period.year && all.isNotEmpty) ...[
-        const SectionHeader('Month by month'),
-        _MonthlyChart(
-          transactions: all,
-          year: _anchor.year,
-          hidden: state.hideAmounts,
-          money: state.money,
-          onMonthTap: (m) => _setAnchor(DateTime(_anchor.year, m), period: _Period.month),
-        ),
-      ],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Spent in $_periodLabel', style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: CountUp(value: expense, text: (v) => state.money.format(v, hidden: state.hideAmounts), style: figure(40, color: theme.colorScheme.onSurface)),
+          ),
+          if (_changeText(expense, prevExpense) case final change?)
+            Text(change, style: TextStyle(fontWeight: FontWeight.w600, color: expense > prevExpense ? AppColors.expense : AppColors.income)),
+        ]),
+      ),
       if (all.isNotEmpty) ...[
         SectionHeader(
           'Where the money ${_breakdownType == 'EXPENSE' ? 'went' : 'came from'}',
@@ -290,7 +271,35 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
           onSelect: _selectCategory,
           subSlices: _categoryFilter == null ? const [] : _subBreakdown(all, _breakdownType, _categoryFilter!.key),
           selectedSub: _subFilter,
+          budgets: _breakdownType == 'EXPENSE' ? data.budgets : const {},
           onSelectSub: (sub) => setState(() => _subFilter = _subFilter?.key == sub.key ? null : sub),
+        ),
+      ],
+      const SizedBox(height: 16),
+      StatGrid(children: [
+        StatTile(label: 'Income', value: state.money.compact(income, hidden: state.hideAmounts), color: AppColors.income, icon: Icons.south_west),
+        StatTile(
+          label: 'Expenses',
+          value: state.money.compact(expense, hidden: state.hideAmounts),
+          color: AppColors.expense,
+          icon: Icons.north_east,
+        ),
+        StatTile(label: 'Net savings', value: state.money.compact(net, hidden: state.hideAmounts), color: net >= 0 ? AppColors.income : AppColors.expense, subtitle: 'Savings rate ${percent(rate, digits: 0)}'),
+        StatTile(
+          label: _period == _Period.month ? 'Avg. spend / day' : 'Avg. spend / month',
+          value: state.money.compact(_period == _Period.month ? expense / daysElapsed : expense / (_isLatest ? today.month : 12), hidden: state.hideAmounts),
+          icon: Icons.speed,
+          subtitle: '${all.length} transactions',
+        ),
+      ]),
+      if (_period == _Period.year && all.isNotEmpty) ...[
+        const SectionHeader('Month by month'),
+        _MonthlyChart(
+          transactions: all,
+          year: _anchor.year,
+          hidden: state.hideAmounts,
+          money: state.money,
+          onMonthTap: (m) => _setAnchor(DateTime(_anchor.year, m), period: _Period.month),
         ),
       ],
       SectionHeader(
@@ -453,16 +462,20 @@ class _PeriodBar extends StatelessWidget {
           selected: {period},
           onSelectionChanged: (s) => onPeriodChanged(s.first),
         ),
-        const Spacer(),
-        IconButton(onPressed: onPrev, icon: const Icon(Icons.chevron_left)),
-        Text(label, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-        IconButton(onPressed: canGoForward ? onNext : null, icon: const Icon(Icons.chevron_right)),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            IconButton(tooltip: 'Earlier', onPressed: onPrev, icon: const Icon(Icons.chevron_left)),
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)))),
+          ]),
+        ),
+        IconButton(tooltip: 'Later', onPressed: canGoForward ? onNext : null, icon: const Icon(Icons.chevron_right)),
       ]),
     );
   }
 }
 
-/// Donut chart + legend of category totals. Tap a slice or a row to open
+/// Category totals as blocks sized by money, then a list. Tap either to open
 /// that category: its subcategories show underneath and the list is
 /// filtered to it. Tap a subcategory to narrow the list further.
 class _BreakdownCard extends StatelessWidget {
@@ -474,7 +487,11 @@ class _BreakdownCard extends StatelessWidget {
     required this.subSlices,
     required this.selectedSub,
     required this.onSelectSub,
+    this.budgets = const {},
   });
+
+  /// Monthly limit by category id.
+  final Map<String, double> budgets;
   final List<CategorySlice> slices;
   final double total;
   final CategorySlice? selected;
@@ -490,45 +507,11 @@ class _BreakdownCard extends StatelessWidget {
     if (slices.isEmpty || total <= 0) {
       return const Card(child: EmptyState(icon: Icons.donut_large, title: 'Nothing to show for this period'));
     }
-    // Chart shows the top 6; the rest are grouped as "Other".
-    final top = slices.take(6).toList();
-    final otherTotal = slices.skip(6).fold<double>(0, (s, c) => s + c.amount);
-    final chartSlices = [...top.map((s) => (s.color, s.amount, s.key)), if (otherTotal > 0) (const Color(0xFF94A3B8), otherTotal, '__other')];
-
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
         child: Column(children: [
-          SizedBox(
-            height: 180,
-            child: Stack(alignment: Alignment.center, children: [
-              PieChart(PieChartData(
-                sectionsSpace: 2,
-                centerSpaceRadius: 58,
-                pieTouchData: PieTouchData(
-                  touchCallback: (event, response) {
-                    if (event is! FlTapUpEvent) return;
-                    final index = response?.touchedSection?.touchedSectionIndex ?? -1;
-                    if (index >= 0 && index < top.length) onSelect(top[index]);
-                  },
-                ),
-                sections: [
-                  for (final (color, amount, key) in chartSlices)
-                    PieChartSectionData(
-                      value: amount,
-                      color: selected == null || selected!.key == key ? color : color.withValues(alpha: 0.25),
-                      radius: selected?.key == key ? 30 : 24,
-                      showTitle: false,
-                    ),
-                ],
-              )),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(selected?.name ?? 'Total', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.outline)),
-                Text(state.money.compact(selected?.amount ?? total, hidden: state.hideAmounts), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                if (selected != null) Text(percent(selected!.amount / total * 100, digits: 0), style: theme.textTheme.labelMedium),
-              ]),
-            ]),
-          ),
+          _SpendBlocks(slices: slices, total: total, selected: selected, onSelect: onSelect),
           const SizedBox(height: 12),
           for (final s in slices)
             InkWell(
@@ -551,6 +534,19 @@ class _BreakdownCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 6),
                   ProgressBar(value: s.amount / total, color: s.color),
+                  if (selected?.key == s.key && budgets[s.key] != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 0, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          s.amount > budgets[s.key]!
+                              ? '${state.money.format(s.amount - budgets[s.key]!, hidden: state.hideAmounts)} over the ${state.money.format(budgets[s.key], hidden: state.hideAmounts)} budget'
+                              : '${state.money.format(budgets[s.key]! - s.amount, hidden: state.hideAmounts)} left of the ${state.money.format(budgets[s.key], hidden: state.hideAmounts)} budget',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: s.amount > budgets[s.key]! ? AppColors.expense : AppColors.income),
+                        ),
+                      ),
+                    ),
                   if (selected?.key == s.key)
                     _SubBreakdown(
                       color: s.color,
@@ -563,6 +559,80 @@ class _BreakdownCard extends StatelessWidget {
               ),
             ),
         ]),
+      ),
+    );
+  }
+}
+
+/// Each category as a block; the bigger the block, the more money. The top
+/// six have their own, the rest share one.
+class _SpendBlocks extends StatelessWidget {
+  const _SpendBlocks({required this.slices, required this.total, required this.selected, required this.onSelect});
+  final List<CategorySlice> slices;
+  final double total;
+  final CategorySlice? selected;
+  final ValueChanged<CategorySlice> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final look = Look.of(context);
+    final top = slices.take(6).where((s) => s.amount > 0).toList();
+    final other = slices.skip(6).fold<double>(0, (s, c) => s + c.amount);
+    // Very small amounts still get a block big enough to see and tap.
+    final least = total * 0.035;
+    final values = [for (final s in top) math.max(s.amount, least), if (other > 0) math.max(other, least)];
+    return SizedBox(
+      height: top.length <= 2 ? 170 : 280,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final rects = treemap(values, Offset.zero & box.biggest);
+          return Stack(children: [
+            for (final (i, r) in rects.indexed)
+              AnimatedPositioned.fromRect(
+                key: ValueKey(i < top.length ? top[i].key : '__other'),
+                rect: r,
+                duration: Duration(milliseconds: reduceMotion(context) ? 0 : 350),
+                curve: Curves.easeOutCubic,
+                child: Padding(
+                  padding: const EdgeInsets.all(2.5),
+                  child: i < top.length
+                      ? _block(context, r, top[i].name, state.money.format(top[i].amount, hidden: state.hideAmounts), blockColors[i], selected?.key == top[i].key, () => onSelect(top[i]))
+                      : _block(context, r, 'Others', state.money.format(other, hidden: state.hideAmounts), (look.track, look.ink), false, null),
+                ),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Widget _block(BuildContext context, Rect r, String name, String amount, (Color, Color) colors, bool on, VoidCallback? onTap) {
+    final big = r.width > 130 && r.height > 90;
+    final room = r.width > 62 && r.height > 50;
+    final dim = selected != null && !on;
+    return Pressable(
+      onTap: onTap,
+      label: '$name, $amount',
+      child: ExcludeSemantics(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: EdgeInsets.all(big ? 14 : 9),
+          decoration: BoxDecoration(
+            color: dim ? Color.alphaBlend(Look.of(context).card.withValues(alpha: 0.45), colors.$1) : colors.$1,
+            borderRadius: BorderRadius.circular(18),
+            border: on ? Border.all(color: Look.of(context).ink, width: 3) : null,
+          ),
+          child: !room
+              ? null
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Flexible(
+                    // "Transportation & Fuel" is "Transportation" in a small block.
+                    child: Text(big ? name : name.split(' & ').first, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.$2, fontWeight: FontWeight.w600, fontSize: big ? 15 : 13, height: 1.15)),
+                  ),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(amount, style: figure(big ? 26 : 18, color: colors.$2))),
+                ]),
+        ),
       ),
     );
   }

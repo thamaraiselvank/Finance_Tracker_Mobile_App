@@ -51,6 +51,7 @@ class MoreScreen extends StatelessWidget {
           child: ListTile(
             leading: CircleAvatar(child: Text(state.displayName.isNotEmpty ? state.displayName[0].toUpperCase() : '?')),
             title: Text(state.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             subtitle: Text(state.isLocal ? 'Profile & app lock' : state.user?['email']?.toString() ?? ''),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _push(context, const ProfileScreen()),
@@ -73,7 +74,7 @@ class MoreScreen extends StatelessWidget {
         Card(
           child: Column(children: [
             if (context.services.capture != null)
-              _item(context, Icons.inbox_outlined, 'Review inbox', 'Payments from bank SMS, UPI apps and screenshots', const ReviewInboxScreen()),
+              _item(context, Icons.inbox_outlined, 'Review inbox', 'Payments from bank SMS, UPI apps and screenshots', const ReviewInboxScreen(cards: true)),
             if (context.services.capture != null)
               _item(context, Icons.auto_awesome_outlined, 'Auto-categorise rules', 'What Finverse learned from your choices', const CaptureRulesScreen(), pro: ProFeature.rules),
             if (context.services.insights != null)

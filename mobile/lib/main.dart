@@ -10,6 +10,7 @@ import 'core/app_lock.dart';
 import 'core/app_state.dart';
 import 'core/pro.dart';
 import 'core/theme.dart';
+import 'core/ui_prefs.dart';
 import 'insights/insight_alerts.dart';
 import 'local/local_db.dart';
 import 'local/local_services.dart';
@@ -43,6 +44,8 @@ Future<void> main() async {
   final state = AppState(services.auth)..bootstrap();
   final pro = ProStatus();
   await pro.init();
+  final prefs = UiPrefs();
+  await prefs.init();
 
   // Phone-only version: automatic capture into the review inbox from bank
   // SMS, UPI app notifications and "Share to Finverse".
@@ -76,6 +79,7 @@ Future<void> main() async {
       Provider<Services>.value(value: services),
       ChangeNotifierProvider<AppState>.value(value: state),
       ChangeNotifierProvider<ProStatus>.value(value: pro),
+      ChangeNotifierProvider<UiPrefs>.value(value: prefs),
       if (lock != null) ChangeNotifierProvider<AppLock>.value(value: lock),
       if (sms != null) ChangeNotifierProvider<SmsSync>.value(value: sms),
       if (notifications != null) ChangeNotifierProvider<NotificationSync>.value(value: notifications),
@@ -173,9 +177,9 @@ class FinverseLogo extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * 0.28),
-        gradient: const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF0EA5E9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        color: const Color(0xFF0B4F49),
       ),
-      child: Text('F', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.5)),
+      child: Text('F', style: figure(size * 0.56, color: Look.sun)),
     );
   }
 }
