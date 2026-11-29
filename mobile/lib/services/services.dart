@@ -49,7 +49,29 @@ abstract class AccountsService {
 }
 
 abstract class CategoriesService {
+  /// Built-in (`is_system`) and custom categories, with `subcategories`.
   Future<List<Json>> list();
+
+  // Custom categories (phone-only version). The free version's limits are
+  // checked by the screens; names must be new within their type.
+
+  /// Adds a spending ('EXPENSE') or income ('INCOME') category; its id.
+  Future<String> create({required String name, required String type, required String color});
+  Future<void> update(String id, {required String name, required String color});
+
+  /// Deletes a custom category. Its payments, rules and bills move to Other
+  /// Expenses / Other Income.
+  Future<void> delete(String id);
+
+  /// How many payments use the category.
+  Future<int> usage(String id);
+
+  /// Adds a subcategory under any spending or income category; its id.
+  Future<String> createSubcategory(String categoryId, String name);
+  Future<void> renameSubcategory(String id, String name);
+
+  /// Deletes a custom subcategory; payments keep their category.
+  Future<void> deleteSubcategory(String id);
 }
 
 abstract class TransactionsService {

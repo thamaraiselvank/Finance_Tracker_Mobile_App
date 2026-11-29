@@ -7,6 +7,7 @@ import '../core/pro.dart';
 import '../widgets/common.dart';
 import '../widgets/top_actions.dart';
 import 'budgets_tab.dart';
+import 'categories_screen.dart';
 import 'home_shell.dart';
 import 'transactions_tab.dart';
 
@@ -140,6 +141,38 @@ class _TransactionFormState extends State<TransactionForm> {
     return (cat?['subcategories'] as List? ?? []).map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
+  /// The phone version lets users add their own categories.
+  bool get _canAddCategories => _type != 'TRANSFER' && context.services.capture != null;
+
+  Future<void> _newCategory() async {
+    final id = await newCategory(context, type: _type, categories: _categories);
+    if (id == null || !mounted) return;
+    final all = await context.services.categories.list();
+    if (!mounted) return;
+    final made = all.where((c) => c['id'] == id).firstOrNull;
+    setState(() {
+      _categories = all;
+      // Only when it fits what is being entered.
+      if (made != null && made['type'] == _type) {
+        _categoryId = id;
+        _subcategoryId = null;
+      }
+    });
+  }
+
+  Future<void> _newSubcategory() async {
+    final category = _categories.where((c) => c['id'].toString() == _categoryId).firstOrNull;
+    if (category == null) return;
+    final id = await newSubcategory(context, category);
+    if (id == null || !mounted) return;
+    final all = await context.services.categories.list();
+    if (!mounted) return;
+    setState(() {
+      _categories = all;
+      _subcategoryId = id;
+    });
+  }
+
   Future<void> _save() => runSave(
         context,
         formKey: _formKey,
@@ -222,7 +255,7 @@ class _TransactionFormState extends State<TransactionForm> {
           onChanged: (v) => setState(() => _accountId = v),
         ),
         DropdownInput<String>(
-          key: ValueKey('cat-$_type'),
+          key: ValueKey('cat-$_type-${_typeCategories.length}'),
           label: 'Category',
           value: _categoryId,
           required: false,
@@ -234,12 +267,20 @@ class _TransactionFormState extends State<TransactionForm> {
         ),
         if (_subcategories.isNotEmpty)
           DropdownInput<String>(
-            key: ValueKey('sub-$_categoryId'),
+            key: ValueKey('sub-$_categoryId-${_subcategories.length}'),
             label: 'Subcategory',
             value: _subcategoryId,
             required: false,
             items: {for (final s in _subcategories) s['id'].toString(): s['name'].toString()},
             onChanged: (v) => setState(() => _subcategoryId = v),
+          ),
+        if (_canAddCategories)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(spacing: 8, children: [
+              ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('New category'), onPressed: _newCategory),
+              if (_categoryId != null) ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('New subcategory'), onPressed: _newSubcategory),
+            ]),
           ),
         DateInput(label: 'Date', value: _date, lastDate: DateTime.now().add(const Duration(days: 365)), onChanged: (d) => setState(() => _date = d ?? _date)),
         TextInput(controller: _notes, label: 'Notes (optional)', maxLines: 2),

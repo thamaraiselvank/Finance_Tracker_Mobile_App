@@ -17,6 +17,7 @@ import '../widgets/pieces.dart';
 import '../widgets/top_actions.dart';
 import '../widgets/transaction_tile.dart';
 import 'capture_rules_screen.dart';
+import 'categories_screen.dart';
 import 'export_screen.dart' show ExportScreen;
 import 'import_screen.dart';
 import 'money_screen.dart' show TransactionForm;
@@ -248,6 +249,7 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
         padding: const EdgeInsets.only(top: 8, bottom: 4),
         child: QuickLinks([
           (icon: Icons.event_repeat, label: 'Bills', page: const SchedulesScreen(), pro: null),
+          if (context.read<Services>().capture != null) (icon: Icons.label_outline, label: 'Categories', page: const CategoriesScreen(), pro: null),
           (icon: Icons.upload_file, label: 'Import', page: const ImportScreen(), pro: ProFeature.import),
           if (context.read<Services>().insights != null) (icon: Icons.query_stats, label: 'Trends', page: const TrendsScreen(), pro: ProFeature.trends),
           if (context.read<Services>().capture != null) (icon: Icons.auto_awesome_outlined, label: 'Auto rules', page: const CaptureRulesScreen(), pro: ProFeature.rules),

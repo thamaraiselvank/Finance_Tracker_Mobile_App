@@ -12,6 +12,7 @@ import 'assessment_screen.dart';
 import 'backup_screen.dart';
 import 'calculators_screen.dart';
 import 'capture_rules_screen.dart';
+import 'categories_screen.dart';
 import 'debts_screen.dart';
 import 'essentials_screen.dart';
 import 'export_screen.dart';
@@ -128,6 +129,8 @@ class MoreScreen extends StatelessWidget {
               _item(context, Icons.inbox_outlined, 'Review inbox', 'Payments from bank SMS, UPI apps and screenshots', const ReviewInboxScreen(cards: true)),
             if (context.services.capture != null)
               _item(context, Icons.auto_awesome_outlined, 'Auto-categorise rules', 'What Finverse learned from your choices', const CaptureRulesScreen(), pro: ProFeature.rules),
+            if (context.services.capture != null)
+              _item(context, Icons.label_outline, 'Categories', 'Add your own categories and subcategories', const CategoriesScreen()),
             if (context.services.insights != null)
               _item(context, Icons.insights_outlined, 'Insights', 'Budget alerts, unusual payments, bills due', const InsightsScreen(), pro: ProFeature.insights),
             if (context.services.insights != null)

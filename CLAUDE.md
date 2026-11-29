@@ -125,12 +125,15 @@ tab (`widgets/top_actions.dart`, which also has `QuickLinks` and `dataVersion`).
 Stories on Home (`story_screen.dart`: `buildStories`, `StoryViewer`), full-screen insight
 feed (`feed_screen.dart`), Home cards (`home_sections.dart`), days-in-a-row streak
 (`ui_prefs.dart`). Money keeps a pie chart (user's choice). Tests: `test/local/new_ui_test.dart`.
+Custom categories (`categories_screen.dart`, `CategoriesService.create…`): free 5 categories and
+3 own subcategories in each (`FreeLimits`), Pro unlimited; tests `test/local/custom_categories_test.dart`.
+Build Finverse UI with a higher `--build-number` each time (last: 3).
 Merge only when the user asks.
 
 Run `git log --stat` for the details. The commit messages describe each feature.
 
 ### Free vs Pro (offline build)
-Free: 3 accounts, 3 budgets, 5 bills/recurring, 30 auto-captured payments a month,
+Free: 3 accounts, 3 budgets, 5 bills/recurring, 5 custom categories (3 subcategories each), 30 auto-captured payments a month,
 SIP/lumpsum/EMI calculators, CSV export, app lock, manual backup.
 Pro: Wealth, Goals, Insights, Trends, Import, Tax, Health & check-up, Debts,
 Insurance, auto-categorise rules, CAGR/FIRE, Excel/PDF export, auto Drive backup, no limits.

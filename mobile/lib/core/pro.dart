@@ -54,6 +54,11 @@ class FreeLimits {
   static const budgets = 3;
   static const recurring = 5;
 
+  /// Categories the user adds (spending and income together), and
+  /// subcategories they add inside one category.
+  static const customCategories = 5;
+  static const customSubcategories = 3;
+
   /// Payments from SMS, UPI notifications and screenshots added to Money
   /// from the review inbox, per calendar month.
   static const capturedPerMonth = 30;
@@ -75,7 +80,7 @@ enum ProFeature {
   calculators('All calculators', 'CAGR and FIRE (early retirement) calculators.'),
   exportFormats('Excel & PDF export', 'Spreadsheet and printable reports for any period.'),
   autoBackup('Automatic backup', 'Encrypted backup to your Google Drive every day or week.'),
-  unlimited('No limits', 'Unlimited accounts, budgets, bills and automatic payments.');
+  unlimited('No limits', 'Unlimited accounts, budgets, bills, categories and automatic payments.');
 
   const ProFeature(this.title, this.pitch);
   final String title;
@@ -189,6 +194,7 @@ class UpgradeScreen extends StatelessWidget {
     'Add income and expenses, search and edit',
     'Up to ${FreeLimits.accounts} accounts and ${FreeLimits.budgets} budgets',
     'Up to ${FreeLimits.recurring} bills & recurring items',
+    'Up to ${FreeLimits.customCategories} categories of your own, with ${FreeLimits.customSubcategories} subcategories in each',
     '${FreeLimits.capturedPerMonth} automatic payments a month (SMS, UPI, screenshots)',
     'Monthly summary and reports',
     'SIP, lumpsum and EMI calculators',

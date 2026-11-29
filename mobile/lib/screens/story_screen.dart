@@ -624,7 +624,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) {
               HapticFeedback.selectionClick();
-              d.globalPosition.dx < MediaQuery.sizeOf(context).width * 0.3 ? _back() : _next();
+              d.globalPosition.dx < MediaQuery.sizeOf(context).width * 0.4 ? _back() : _next();
             },
             onLongPressStart: (_) => _time.stop(),
             onLongPressEnd: (_) {
@@ -687,9 +687,16 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
                   ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12, top: 6),
-                    child: p.wait
-                        ? TextButton(style: TextButton.styleFrom(foregroundColor: p.fg), onPressed: _next, child: const Text('Done'))
-                        : Text('Tap to go on · hold to pause', style: TextStyle(fontSize: 13, color: p.fg.withValues(alpha: 0.8))),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(children: [
+                        Icon(Icons.chevron_left, size: 18, color: p.fg),
+                        Text('Tap left to go back', style: TextStyle(fontSize: 13, color: p.fg)),
+                        const Spacer(),
+                        Text('Tap right for next', style: TextStyle(fontSize: 13, color: p.fg)),
+                        Icon(Icons.chevron_right, size: 18, color: p.fg),
+                      ]),
+                    ),
                   ),
                 ]),
               ),

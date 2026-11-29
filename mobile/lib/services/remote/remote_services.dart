@@ -7,6 +7,7 @@ library;
 
 import '../../core/api_client.dart';
 import '../../core/format.dart';
+import '../errors.dart';
 import '../services.dart';
 
 Json _map(dynamic data) => data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
@@ -96,6 +97,23 @@ class RemoteCategoriesService implements CategoriesService {
 
   @override
   Future<List<Json>> list() async => _list(await _api.get('/categories'));
+
+  // Not offered in the cloud version (the screens hide it).
+  static Never _phoneOnly() => throw const ServiceException('Your own categories are only in the phone version.');
+  @override
+  Future<String> create({required String name, required String type, required String color}) async => _phoneOnly();
+  @override
+  Future<void> update(String id, {required String name, required String color}) async => _phoneOnly();
+  @override
+  Future<void> delete(String id) async => _phoneOnly();
+  @override
+  Future<int> usage(String id) async => _phoneOnly();
+  @override
+  Future<String> createSubcategory(String categoryId, String name) async => _phoneOnly();
+  @override
+  Future<void> renameSubcategory(String id, String name) async => _phoneOnly();
+  @override
+  Future<void> deleteSubcategory(String id) async => _phoneOnly();
 }
 
 class RemoteTransactionsService implements TransactionsService {

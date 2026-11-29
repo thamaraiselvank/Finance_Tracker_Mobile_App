@@ -159,6 +159,99 @@ class LocalCategoriesService implements CategoriesService {
         },
     ];
   }
+
+  // ---- custom categories (phone only, not in the backend) ----
+
+  static const _maxName = 40;
+
+  String _name(String name) {
+    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (clean.isEmpty) throw const ServiceException('Please type a name.');
+    if (clean.length > _maxName) throw const ServiceException('Please use at most $_maxName letters.');
+    return clean;
+  }
+
+  /// SQLite's lower() only knows A-Z; Dart's also covers other scripts.
+  bool _taken(String table, String where, String id, String name, {String? except}) =>
+      _db.query('SELECT id, name FROM $table WHERE $where = ?', [id]).any((r) => r['id'] != except && (r['name'] as String).trim().toLowerCase() == name.toLowerCase());
+
+  Row _custom(String id) {
+    final row = _db.queryOne('SELECT * FROM categories WHERE id = ?', [id]);
+    if (row == null) throw const NotFoundException('This category no longer exists.');
+    if (row['is_system'] == 1) throw const ServiceException('Built-in categories can’t be changed.');
+    return row;
+  }
+
+  @override
+  Future<String> create({required String name, required String type, required String color}) async {
+    if (type != 'EXPENSE' && type != 'INCOME') throw const ServiceException('Choose spending or income.');
+    final clean = _name(name);
+    if (_taken('categories', 'type', type, clean)) throw ServiceException('There is already a category called $clean.');
+    final id = newId();
+    _db.execute("INSERT INTO categories (id, name, type, icon, color, is_system, created_at) VALUES (?, ?, ?, 'Tag', ?, 0, ?)", [id, clean, type, color, nowTimestamp()]);
+    return id;
+  }
+
+  @override
+  Future<void> update(String id, {required String name, required String color}) async {
+    final row = _custom(id);
+    final clean = _name(name);
+    if (_taken('categories', 'type', row['type'] as String, clean, except: id)) throw ServiceException('There is already a category called $clean.');
+    _db.execute('UPDATE categories SET name = ?, color = ? WHERE id = ?', [clean, color, id]);
+  }
+
+  @override
+  Future<int> usage(String id) async => _db.queryOne("SELECT COUNT(*) AS n FROM transactions WHERE category_id = ? AND status <> 'IGNORED'", [id])!['n'] as int;
+
+  @override
+  Future<void> delete(String id) async {
+    final row = _custom(id);
+    final other = row['type'] == 'INCOME' ? '00000000-0000-0000-0000-000000000005' : '00000000-0000-0000-0000-000000000020';
+    _db.transaction(() {
+      _db.execute('UPDATE transactions SET category_id = ?, subcategory_id = NULL WHERE category_id = ?', [other, id]);
+      _db.execute('UPDATE capture_rules SET category_id = ?, subcategory_id = NULL WHERE category_id = ?', [other, id]);
+      _db.execute('UPDATE scheduled_cashflows SET category_id = ? WHERE category_id = ?', [other, id]);
+      _db.execute('DELETE FROM budgets WHERE category_id = ?', [id]);
+      _db.execute('DELETE FROM subcategories WHERE category_id = ?', [id]);
+      _db.execute('DELETE FROM categories WHERE id = ?', [id]);
+    });
+  }
+
+  @override
+  Future<String> createSubcategory(String categoryId, String name) async {
+    final category = _db.queryOne('SELECT type FROM categories WHERE id = ?', [categoryId]);
+    if (category == null) throw const NotFoundException('This category no longer exists.');
+    final clean = _name(name);
+    if (_taken('subcategories', 'category_id', categoryId, clean)) throw ServiceException('There is already a subcategory called $clean.');
+    final id = newId();
+    _db.execute('INSERT INTO subcategories (id, category_id, name, created_at) VALUES (?, ?, ?, ?)', [id, categoryId, clean, nowTimestamp()]);
+    return id;
+  }
+
+  Row _customSub(String id) {
+    final row = _db.queryOne('SELECT * FROM subcategories WHERE id = ?', [id]);
+    if (row == null) throw const NotFoundException('This subcategory no longer exists.');
+    if (id.startsWith('00000000-')) throw const ServiceException('Built-in subcategories can’t be changed.');
+    return row;
+  }
+
+  @override
+  Future<void> renameSubcategory(String id, String name) async {
+    final row = _customSub(id);
+    final clean = _name(name);
+    if (_taken('subcategories', 'category_id', row['category_id'] as String, clean, except: id)) throw ServiceException('There is already a subcategory called $clean.');
+    _db.execute('UPDATE subcategories SET name = ? WHERE id = ?', [clean, id]);
+  }
+
+  @override
+  Future<void> deleteSubcategory(String id) async {
+    _customSub(id);
+    _db.transaction(() {
+      _db.execute('UPDATE transactions SET subcategory_id = NULL WHERE subcategory_id = ?', [id]);
+      _db.execute('UPDATE capture_rules SET subcategory_id = NULL WHERE subcategory_id = ?', [id]);
+      _db.execute('DELETE FROM subcategories WHERE id = ?', [id]);
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -216,17 +216,37 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(StoryViewer), findsOneWidget);
-      expect(find.text('Tap to go on · hold to pause'), findsOneWidget);
-      // Tap through everything; the challenge page needs its own button.
+      expect(find.text('Tap right for next'), findsOneWidget);
       for (var i = 0; i < 40 && find.byType(StoryViewer).evaluate().isNotEmpty; i++) {
-        final done = find.text('Done');
-        done.evaluate().isNotEmpty ? await t.tap(done) : await t.tapAt(const Offset(330, 600));
+        await t.tapAt(const Offset(370, 150)); // the right side, clear of buttons
         await t.pump();
         await t.pump(const Duration(milliseconds: 500));
         expect(t.takeException(), isNull, reason: 'tap $i');
       }
       await t.pumpAndSettle();
       expect(find.byType(StoryViewer), findsNothing);
+    });
+
+    testWidgets('tap right for next, left for previous, across stories', (t) async {
+      Story story(String n) => Story(id: n, label: n, title: n, icon: Icons.star, color: Colors.green, load: (_) async => [
+            for (final p in ['1', '2']) StoryPage(Colors.black, Colors.white, (_) => Text('$n$p'), wait: true),
+          ]);
+      await show(t, StoryViewer(stories: [story('a'), story('b')]), settle: false);
+      Future<void> tap(double x, String expected) async {
+        await t.tapAt(Offset(x, 400));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        expect(find.text(expected), findsOneWidget);
+      }
+
+      await t.pump(const Duration(milliseconds: 300));
+      await tap(350, 'a2');
+      await tap(350, 'b1');
+      await tap(350, 'b2');
+      await tap(30, 'b1');
+      await tap(30, 'a2');
+      await tap(30, 'a1');
+      await tap(30, 'a1'); // already the first
     });
 
     testWidgets('a story page moves on by itself', (t) async {

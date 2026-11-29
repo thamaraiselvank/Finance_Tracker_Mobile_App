@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
+import 'categories_screen.dart';
 
 /// Names for the kinds of captured payment, as the user sees them.
 const paymentKindLabels = {
@@ -31,8 +32,12 @@ class PaymentKindPicker extends StatelessWidget {
     required this.categoryId,
     required this.subcategoryId,
     required this.onChanged,
+    this.onNewCategory,
+    this.onNewSubcategory,
   });
 
+  /// Adds a category of the chosen type / a subcategory of the chosen one.
+  final VoidCallback? onNewCategory, onNewSubcategory;
   final String direction;
   final List<Json> categories;
   final String type;
@@ -66,8 +71,9 @@ class PaymentKindPicker extends StatelessWidget {
               selected: c['id'] == categoryId,
               onSelected: (on) => onChanged(type, on ? c['id'] as String : null, null),
             ),
+          if (onNewCategory != null && type != 'TRANSFER') ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('New'), onPressed: onNewCategory),
         ]),
-        if (subs.isNotEmpty) ...[
+        if (subs.isNotEmpty || (selected != null && onNewSubcategory != null && type != 'TRANSFER')) ...[
           const SizedBox(height: 12),
           Text('Detail (optional)', style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),
@@ -78,6 +84,7 @@ class PaymentKindPicker extends StatelessWidget {
                 selected: s['id'] == subcategoryId,
                 onSelected: (on) => onChanged(type, categoryId, on ? s['id'] as String : null),
               ),
+            if (onNewSubcategory != null && type != 'TRANSFER') ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('New detail'), onPressed: onNewSubcategory),
           ]),
         ],
       ],
@@ -107,6 +114,7 @@ class _TeachSheet extends StatefulWidget {
 
 class _TeachSheetState extends State<_TeachSheet> {
   Json? _similar;
+  late List<Json> _categories = widget.categories;
   late String _type;
   String? _categoryId, _subcategoryId;
   bool _remember = true, _autoAdd = false, _past = false, _busy = false;
@@ -130,6 +138,33 @@ class _TeachSheetState extends State<_TeachSheet> {
       });
     }, onError: (Object e) {
       if (mounted) setState(() => _error = e.toString());
+    });
+  }
+
+  Future<void> _newCategory() async {
+    final id = await newCategory(context, type: _type, categories: _categories);
+    if (id == null || !mounted) return;
+    final all = await context.services.categories.list();
+    if (!mounted) return;
+    setState(() {
+      _categories = all;
+      if (all.any((c) => c['id'] == id && c['type'] == _type)) {
+        _categoryId = id;
+        _subcategoryId = null;
+      }
+    });
+  }
+
+  Future<void> _newSubcategory() async {
+    final category = _categories.where((c) => c['id'] == _categoryId).firstOrNull;
+    if (category == null) return;
+    final id = await newSubcategory(context, category);
+    if (id == null || !mounted) return;
+    final all = await context.services.categories.list();
+    if (!mounted) return;
+    setState(() {
+      _categories = all;
+      _subcategoryId = id;
     });
   }
 
@@ -173,7 +208,9 @@ class _TeachSheetState extends State<_TeachSheet> {
           const SizedBox(height: 16),
           PaymentKindPicker(
             direction: _direction,
-            categories: widget.categories,
+            categories: _categories,
+            onNewCategory: _newCategory,
+            onNewSubcategory: _newSubcategory,
             type: _type,
             categoryId: _categoryId,
             subcategoryId: _subcategoryId,
