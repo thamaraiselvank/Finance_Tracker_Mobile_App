@@ -12,7 +12,10 @@ import '../widgets/common.dart';
 /// Import a bank statement (CSV / Excel / PDF) into Money, or broker holdings
 /// (Groww, Zerodha, Upstox, Angel One...) into Wealth. Rows are reviewed before saving.
 class ImportScreen extends StatefulWidget {
-  const ImportScreen({super.key});
+  const ImportScreen({super.key, this.stocks = false});
+
+  /// Start on stocks and holdings.
+  final bool stocks;
 
   @override
   State<ImportScreen> createState() => _ImportScreenState();
@@ -35,7 +38,7 @@ class _ImportScreenState extends State<ImportScreen> {
   };
 
   final _password = TextEditingController();
-  String _mode = 'transactions'; // or 'stocks'
+  late String _mode = widget.stocks ? 'stocks' : 'transactions';
   String _broker = 'ZERODHA';
   List<Map<String, dynamic>> _accounts = [];
   List<Map<String, dynamic>> _categories = [];

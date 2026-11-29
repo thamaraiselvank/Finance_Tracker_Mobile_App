@@ -6,7 +6,11 @@ import '../config.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../core/pro.dart';
 import '../widgets/common.dart';
+import '../widgets/top_actions.dart';
+import 'assessment_screen.dart';
+import 'calculators_screen.dart';
 import '../export/export_data.dart' show ExportSection;
 import 'export_screen.dart' show ExportButton;
 import 'goal_tank.dart';
@@ -132,7 +136,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      appBar: const AppScaffoldBar(title: 'Goals', actions: [ExportButton(sections: {ExportSection.goals})]),
+      appBar: const AppScaffoldBar(title: 'Goals', tabs: true, actions: [ExportButton(sections: {ExportSection.goals})]),
       floatingActionButton: FloatingActionButton.extended(heroTag: null, onPressed: () => _openForm(), icon: const Icon(Icons.add), label: const Text('Goal')),
       body: AsyncView<_GoalsData>(
         key: _viewKey,
@@ -146,6 +150,11 @@ class _GoalsScreenState extends State<GoalsScreen> {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 96), children: [
             if (active.isNotEmpty) ...[
               GoalTank(goals: active, onAdd: _contribute),
+              const SizedBox(height: 14),
+              const QuickLinks([
+                (icon: Icons.calculate_outlined, label: 'Calculators', page: CalculatorsScreen(), pro: null),
+                (icon: Icons.fact_check_outlined, label: 'Check-up', page: AssessmentScreen(), pro: ProFeature.checkup),
+              ]),
               const SizedBox(height: 16),
             ],
             StatGrid(children: [

@@ -11,10 +11,17 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../export/export_data.dart' show ExportSection;
 import '../widgets/common.dart';
+import '../core/pro.dart';
+import '../services/services.dart';
 import '../widgets/pieces.dart';
+import '../widgets/top_actions.dart';
 import '../widgets/transaction_tile.dart';
+import 'capture_rules_screen.dart';
 import 'export_screen.dart' show ExportScreen;
+import 'import_screen.dart';
 import 'money_screen.dart' show TransactionForm;
+import 'schedules_screen.dart';
+import 'trends_screen.dart';
 
 enum _Period { month, year }
 
@@ -237,6 +244,16 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
 
     // Header widgets, then a lazily-built grouped list.
     final header = <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        child: QuickLinks([
+          (icon: Icons.event_repeat, label: 'Bills', page: const SchedulesScreen(), pro: null),
+          (icon: Icons.upload_file, label: 'Import', page: const ImportScreen(), pro: ProFeature.import),
+          if (context.read<Services>().insights != null) (icon: Icons.query_stats, label: 'Trends', page: const TrendsScreen(), pro: ProFeature.trends),
+          if (context.read<Services>().capture != null) (icon: Icons.auto_awesome_outlined, label: 'Auto rules', page: const CaptureRulesScreen(), pro: ProFeature.rules),
+          (icon: Icons.ios_share, label: 'Export', page: const ExportScreen(), pro: null),
+        ]),
+      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -475,7 +492,7 @@ class _PeriodBar extends StatelessWidget {
   }
 }
 
-/// Category totals as blocks sized by money, then a list. Tap either to open
+/// Category totals as a ring, then a list. Tap either to open
 /// that category: its subcategories show underneath and the list is
 /// filtered to it. Tap a subcategory to narrow the list further.
 class _BreakdownCard extends StatelessWidget {
@@ -507,11 +524,56 @@ class _BreakdownCard extends StatelessWidget {
     if (slices.isEmpty || total <= 0) {
       return const Card(child: EmptyState(icon: Icons.donut_large, title: 'Nothing to show for this period'));
     }
+    // The ring shows the top 6; the rest share one part.
+    final top = slices.take(6).toList();
+    final otherTotal = slices.skip(6).fold<double>(0, (s, c) => s + c.amount);
+    final chartSlices = [...top.map((s) => (s.color, s.amount, s.key)), if (otherTotal > 0) (const Color(0xFF94A3B8), otherTotal, '__other')];
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
         child: Column(children: [
-          _SpendBlocks(slices: slices, total: total, selected: selected, onSelect: onSelect),
+          SizedBox(
+            height: 236,
+            child: Stack(alignment: Alignment.center, children: [
+              PieChart(
+                PieChartData(
+                  sectionsSpace: 4,
+                  centerSpaceRadius: 72,
+                  startDegreeOffset: -90,
+                  pieTouchData: PieTouchData(
+                    touchCallback: (event, response) {
+                      if (event is! FlTapUpEvent) return;
+                      final index = response?.touchedSection?.touchedSectionIndex ?? -1;
+                      if (index >= 0 && index < top.length) onSelect(top[index]);
+                    },
+                  ),
+                  sections: [
+                    for (final (color, amount, key) in chartSlices)
+                      PieChartSectionData(
+                        value: amount,
+                        color: selected == null || selected!.key == key ? color : color.withValues(alpha: 0.28),
+                        radius: selected?.key == key ? 42 : 34,
+                        cornerRadius: 7,
+                        showTitle: false,
+                      ),
+                  ],
+                ),
+                duration: Duration(milliseconds: reduceMotion(context) ? 0 : 300),
+                curve: Curves.easeOutCubic,
+              ),
+              IgnorePointer(
+                child: SizedBox(
+                  width: 124,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(selected?.name ?? 'Total', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: theme.colorScheme.outline)),
+                    FittedBox(child: Text(state.money.compact(selected?.amount ?? total, hidden: state.hideAmounts), style: figure(30, color: theme.colorScheme.onSurface))),
+                    Text(selected == null ? '${slices.length} categor${slices.length == 1 ? 'y' : 'ies'}' : percent(selected!.amount / total * 100, digits: 0), style: TextStyle(fontSize: 13, color: theme.colorScheme.outline)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
           const SizedBox(height: 12),
           for (final s in slices)
             InkWell(
@@ -559,80 +621,6 @@ class _BreakdownCard extends StatelessWidget {
               ),
             ),
         ]),
-      ),
-    );
-  }
-}
-
-/// Each category as a block; the bigger the block, the more money. The top
-/// six have their own, the rest share one.
-class _SpendBlocks extends StatelessWidget {
-  const _SpendBlocks({required this.slices, required this.total, required this.selected, required this.onSelect});
-  final List<CategorySlice> slices;
-  final double total;
-  final CategorySlice? selected;
-  final ValueChanged<CategorySlice> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final look = Look.of(context);
-    final top = slices.take(6).where((s) => s.amount > 0).toList();
-    final other = slices.skip(6).fold<double>(0, (s, c) => s + c.amount);
-    // Very small amounts still get a block big enough to see and tap.
-    final least = total * 0.035;
-    final values = [for (final s in top) math.max(s.amount, least), if (other > 0) math.max(other, least)];
-    return SizedBox(
-      height: top.length <= 2 ? 170 : 280,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final rects = treemap(values, Offset.zero & box.biggest);
-          return Stack(children: [
-            for (final (i, r) in rects.indexed)
-              AnimatedPositioned.fromRect(
-                key: ValueKey(i < top.length ? top[i].key : '__other'),
-                rect: r,
-                duration: Duration(milliseconds: reduceMotion(context) ? 0 : 350),
-                curve: Curves.easeOutCubic,
-                child: Padding(
-                  padding: const EdgeInsets.all(2.5),
-                  child: i < top.length
-                      ? _block(context, r, top[i].name, state.money.format(top[i].amount, hidden: state.hideAmounts), blockColors[i], selected?.key == top[i].key, () => onSelect(top[i]))
-                      : _block(context, r, 'Others', state.money.format(other, hidden: state.hideAmounts), (look.track, look.ink), false, null),
-                ),
-              ),
-          ]);
-        },
-      ),
-    );
-  }
-
-  Widget _block(BuildContext context, Rect r, String name, String amount, (Color, Color) colors, bool on, VoidCallback? onTap) {
-    final big = r.width > 130 && r.height > 90;
-    final room = r.width > 62 && r.height > 50;
-    final dim = selected != null && !on;
-    return Pressable(
-      onTap: onTap,
-      label: '$name, $amount',
-      child: ExcludeSemantics(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: EdgeInsets.all(big ? 14 : 9),
-          decoration: BoxDecoration(
-            color: dim ? Color.alphaBlend(Look.of(context).card.withValues(alpha: 0.45), colors.$1) : colors.$1,
-            borderRadius: BorderRadius.circular(18),
-            border: on ? Border.all(color: Look.of(context).ink, width: 3) : null,
-          ),
-          child: !room
-              ? null
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Flexible(
-                    // "Transportation & Fuel" is "Transportation" in a small block.
-                    child: Text(big ? name : name.split(' & ').first, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.$2, fontWeight: FontWeight.w600, fontSize: big ? 15 : 13, height: 1.15)),
-                  ),
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(amount, style: figure(big ? 26 : 18, color: colors.$2))),
-                ]),
-        ),
       ),
     );
   }

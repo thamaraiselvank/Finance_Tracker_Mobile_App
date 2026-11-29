@@ -119,8 +119,12 @@ New look from the user-approved design: `core/theme.dart` (`Look`, `figure`, bun
 Figtree + Bricolage Grotesque), `widgets/pieces.dart` (ScrubBars, ScrubLine, treemap),
 `screens/home_hero.dart` (safe to spend; maths in `core/month_math.dart`, limit and
 challenge in `core/ui_prefs.dart`), `story_screen.dart`, `wealth_hero.dart`,
-`goal_tank.dart`, inbox cards (`ReviewInboxScreen(cards: true)`), bottom tabs with the
-inbox in the middle (More is behind the profile button on Home). Tests: `test/local/new_ui_test.dart`.
+`goal_tank.dart`, inbox cards (`ReviewInboxScreen(cards: true)`). Tabs: Home, Money,
+Wealth, Goals, Plan (`plan_screen.dart`); inbox, hide amounts and profile are on every
+tab (`widgets/top_actions.dart`, which also has `QuickLinks` and `dataVersion`).
+Stories on Home (`story_screen.dart`: `buildStories`, `StoryViewer`), full-screen insight
+feed (`feed_screen.dart`), Home cards (`home_sections.dart`), days-in-a-row streak
+(`ui_prefs.dart`). Money keeps a pie chart (user's choice). Tests: `test/local/new_ui_test.dart`.
 Merge only when the user asks.
 
 Run `git log --stat` for the details. The commit messages describe each feature.

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../core/app_state.dart';
 import '../core/pro.dart';
+import '../core/theme.dart';
 import '../insights/insight_alerts.dart';
 import '../widgets/common.dart';
 import 'ai_advisor_screen.dart';
@@ -45,7 +46,7 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('More')),
+      appBar: AppBar(title: const Text('Profile')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(
           child: ListTile(
@@ -70,35 +71,6 @@ class MoreScreen extends StatelessWidget {
             ),
           ),
         ],
-        const SectionHeader('Money tools'),
-        Card(
-          child: Column(children: [
-            if (context.services.capture != null)
-              _item(context, Icons.inbox_outlined, 'Review inbox', 'Payments from bank SMS, UPI apps and screenshots', const ReviewInboxScreen(cards: true)),
-            if (context.services.capture != null)
-              _item(context, Icons.auto_awesome_outlined, 'Auto-categorise rules', 'What Finverse learned from your choices', const CaptureRulesScreen(), pro: ProFeature.rules),
-            if (context.services.insights != null)
-              _item(context, Icons.insights_outlined, 'Insights', 'Budget alerts, unusual payments, bills due', const InsightsScreen(), pro: ProFeature.insights),
-            if (context.services.insights != null)
-              _item(context, Icons.query_stats, 'Trends & comparisons', 'Month by month, categories, wealth growth', const TrendsScreen(), pro: ProFeature.trends),
-            _item(context, Icons.event_repeat, 'Bills & recurring', 'Rent, EMIs, subscriptions, salary', const SchedulesScreen()),
-            _item(context, Icons.upload_file, 'Import', 'Bank statements & broker holdings', const ImportScreen(), pro: ProFeature.import),
-            _item(context, Icons.receipt_outlined, 'Income tax estimate', 'Old vs new regime (India)', const TaxScreen(), pro: ProFeature.tax),
-          ]),
-        ),
-        const SectionHeader('Plan & protect'),
-        Card(
-          child: Column(children: [
-            // No AI chat in the phone-only version: nothing leaves the phone.
-            if (!AppConfig.isLocal) _item(context, Icons.auto_awesome, 'AI advisor', 'Ask about your finances', const AiAdvisorScreen()),
-            _item(context, Icons.monitor_heart_outlined, 'Financial health', 'Emergency fund, cover, debt ratio', const EssentialsScreen(), pro: ProFeature.health),
-            _item(context, Icons.fact_check_outlined, 'Financial check-up', '15 questions, personalised next steps', const AssessmentScreen(), pro: ProFeature.checkup),
-            _item(context, Icons.credit_card_outlined, 'Debts & loans', 'Balances and payoff plans', const DebtsScreen(), pro: ProFeature.debts),
-            _item(context, Icons.health_and_safety_outlined, 'Insurance', 'Policies, cover and renewals', const InsuranceScreen(), pro: ProFeature.insurance),
-            _item(context, Icons.calculate_outlined, 'Calculators', 'SIP, EMI, FIRE and more', const CalculatorsScreen()),
-            _item(context, Icons.school_outlined, 'Learn', 'Money basics and glossary', const LearnScreen()),
-          ]),
-        ),
         const SectionHeader('Settings'),
         Card(
           child: Column(children: [
@@ -142,6 +114,43 @@ class MoreScreen extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 16),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            shape: const Border(),
+            leading: const Icon(Icons.apps),
+            title: const Text('All features'),
+            subtitle: const Text('Everything in one list'),
+            children: [
+        const _Label('Money'),
+        Column(children: [
+            if (context.services.capture != null)
+              _item(context, Icons.inbox_outlined, 'Review inbox', 'Payments from bank SMS, UPI apps and screenshots', const ReviewInboxScreen(cards: true)),
+            if (context.services.capture != null)
+              _item(context, Icons.auto_awesome_outlined, 'Auto-categorise rules', 'What Finverse learned from your choices', const CaptureRulesScreen(), pro: ProFeature.rules),
+            if (context.services.insights != null)
+              _item(context, Icons.insights_outlined, 'Insights', 'Budget alerts, unusual payments, bills due', const InsightsScreen(), pro: ProFeature.insights),
+            if (context.services.insights != null)
+              _item(context, Icons.query_stats, 'Trends & comparisons', 'Month by month, categories, wealth growth', const TrendsScreen(), pro: ProFeature.trends),
+            _item(context, Icons.event_repeat, 'Bills & recurring', 'Rent, EMIs, subscriptions, salary', const SchedulesScreen()),
+            _item(context, Icons.upload_file, 'Import', 'Bank statements & broker holdings', const ImportScreen(), pro: ProFeature.import),
+            _item(context, Icons.receipt_outlined, 'Income tax estimate', 'Old vs new regime (India)', const TaxScreen(), pro: ProFeature.tax),
+          ]),
+        const _Label('Plan'),
+        Column(children: [
+            // No AI chat in the phone-only version: nothing leaves the phone.
+            if (!AppConfig.isLocal) _item(context, Icons.auto_awesome, 'AI advisor', 'Ask about your finances', const AiAdvisorScreen()),
+            _item(context, Icons.monitor_heart_outlined, 'Financial health', 'Emergency fund, cover, debt ratio', const EssentialsScreen(), pro: ProFeature.health),
+            _item(context, Icons.fact_check_outlined, 'Financial check-up', '15 questions, personalised next steps', const AssessmentScreen(), pro: ProFeature.checkup),
+            _item(context, Icons.credit_card_outlined, 'Debts & loans', 'Balances and payoff plans', const DebtsScreen(), pro: ProFeature.debts),
+            _item(context, Icons.health_and_safety_outlined, 'Insurance', 'Policies, cover and renewals', const InsuranceScreen(), pro: ProFeature.insurance),
+            _item(context, Icons.calculate_outlined, 'Calculators', 'SIP, EMI, FIRE and more', const CalculatorsScreen()),
+            _item(context, Icons.school_outlined, 'Learn', 'Money basics and glossary', const LearnScreen()),
+          ]),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         Text(
           state.isLocal ? 'Finverse mobile • offline, data stays on this phone' : 'Finverse mobile • ${Uri.parse(AppConfig.apiBaseUrl).host}',
           textAlign: TextAlign.center,
@@ -150,4 +159,15 @@ class MoreScreen extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 2),
+        child: Align(alignment: Alignment.centerLeft, child: Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: Look.of(context).mute))),
+      );
 }

@@ -90,12 +90,15 @@ extension ProContext on BuildContext {
 /// Shows [child] to Pro users and a locked page to everyone else. Rebuilds
 /// when Pro changes, so flipping the developer switch takes effect at once.
 class ProGate extends StatelessWidget {
-  const ProGate({super.key, required this.feature, required this.child});
+  const ProGate({super.key, required this.feature, required this.child, this.actions});
   final ProFeature feature;
   final Widget child;
 
+  /// Top-right buttons of the locked page (on a tab).
+  final List<Widget>? actions;
+
   @override
-  Widget build(BuildContext context) => context.isPro ? child : LockedFeatureScreen(feature: feature);
+  Widget build(BuildContext context) => context.isPro ? child : LockedFeatureScreen(feature: feature, actions: actions);
 }
 
 /// The 🔒 shown next to a Pro item for free users (nothing for Pro users).
@@ -120,14 +123,15 @@ class ProBadge extends StatelessWidget {
 
 /// What a free user sees in place of a Pro screen.
 class LockedFeatureScreen extends StatelessWidget {
-  const LockedFeatureScreen({super.key, required this.feature});
+  const LockedFeatureScreen({super.key, required this.feature, this.actions});
   final ProFeature feature;
+  final List<Widget>? actions;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(feature.title)),
+      appBar: AppBar(title: Text(feature.title), actions: actions),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(32),
@@ -263,7 +267,7 @@ class UpgradeScreen extends StatelessWidget {
   void _buy(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(ProStatus.devTools
-          ? 'Buying is not connected yet. To test Pro, turn on More → Developer → Pretend Pro.'
+          ? 'Buying is not connected yet. To test Pro, turn on Profile → Developer → Pretend Pro.'
           : 'Finverse Pro is coming soon.'),
     ));
   }

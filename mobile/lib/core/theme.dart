@@ -30,13 +30,11 @@ class Look {
     required this.wealthMute,
     required this.nav,
     required this.navOn,
-    required this.inboxBg,
-    required this.inboxFg,
     required this.barPast,
     required this.barFuture,
   });
 
-  final Color ground, card, ink, mute, track, hero, heroSoft, heroMute, wealth, wealthSoft, wealthMute, nav, navOn, inboxBg, inboxFg, barPast, barFuture;
+  final Color ground, card, ink, mute, track, hero, heroSoft, heroMute, wealth, wealthSoft, wealthMute, nav, navOn, barPast, barFuture;
 
   static const sun = Color(0xFFFFD166);
   static const onSun = Color(0xFF2B2000);
@@ -58,8 +56,6 @@ class Look {
     wealthMute: Color(0xFFC9DAF5),
     nav: Color(0xFFFFFFFF),
     navOn: Color(0xFF0B5B54),
-    inboxBg: Color(0xFF0B4F49),
-    inboxFg: Color(0xFFFFFFFF),
     barPast: Color(0xFF8FE0C4),
     barFuture: Color(0xFF2B766D),
   );
@@ -78,8 +74,6 @@ class Look {
     wealthMute: Color(0xFFBCD0F0),
     nav: Color(0xFF0C2224),
     navOn: Color(0xFF7FE3C3),
-    inboxBg: Color(0xFF7FE3C3),
-    inboxFg: Color(0xFF06201E),
     barPast: Color(0xFF7FD9BB),
     barFuture: Color(0xFF23605B),
   );
@@ -93,8 +87,8 @@ const blockColors = [
   (Color(0xFFFF9C87), Color(0xFF3A0F06)),
   (Color(0xFF2F66C4), Color(0xFFFFFFFF)),
   (Color(0xFFFFD166), Color(0xFF2B2000)),
-  (Color(0xFFBFDDD1), Color(0xFF0B2624)),
-  (Color(0xFF9FC3F5), Color(0xFF0B2624)),
+  (Color(0xFF63C2A0), Color(0xFF0B2624)),
+  (Color(0xFF8A63C9), Color(0xFFFFFFFF)),
   (Color(0xFFB8462E), Color(0xFFFFFFFF)),
   (Color(0xFF7A8F8A), Color(0xFF071A1C)),
 ];

@@ -37,7 +37,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.textContaining('since 1 Jan'), findsOneWidget);
-    expect(find.text('Compare'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Compare'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.textContaining(RegExp(r'[▲▼] .*% vs \w{3}')).first, 200, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining(RegExp(r'[▲▼] .*% vs \w{3}')), findsWidgets);
     await tester.scrollUntilVisible(find.text('Previous months'), 300, scrollable: find.byType(Scrollable).first);
     expect(tester.takeException(), isNull);

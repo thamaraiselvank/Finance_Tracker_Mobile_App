@@ -197,7 +197,10 @@ class _BarsPainter extends CustomPainter {
 
 /// A line you drag along. [values] left to right.
 class ScrubLine extends StatelessWidget {
-  const ScrubLine({super.key, required this.positions, required this.values, required this.selected, required this.onSelect, required this.line, required this.fill, required this.semantics, this.height = 150});
+  const ScrubLine({super.key, required this.positions, required this.values, required this.selected, required this.onSelect, required this.line, required this.fill, required this.semantics, this.height = 150, this.extra = const []});
+
+  /// More lines on the same scale (assets, debts).
+  final List<({List<double> values, Color color})> extra;
 
   /// Where each value sits, 0..1 (readings are not always a day apart).
   final List<double> positions;
@@ -235,7 +238,7 @@ class ScrubLine extends StatelessWidget {
               onTapDown: (d) => pick(d.localPosition.dx),
               onHorizontalDragStart: (d) => pick(d.localPosition.dx),
               onHorizontalDragUpdate: (d) => pick(d.localPosition.dx),
-              child: CustomPaint(size: Size(box.maxWidth, height), painter: _LinePainter(positions, values, selected, line, fill)),
+              child: CustomPaint(size: Size(box.maxWidth, height), painter: _LinePainter(positions, values, selected, line, fill, extra)),
             ),
           );
         },
@@ -243,7 +246,8 @@ class ScrubLine extends StatelessWidget {
 }
 
 class _LinePainter extends CustomPainter {
-  _LinePainter(this.positions, this.values, this.selected, this.line, this.fill);
+  _LinePainter(this.positions, this.values, this.selected, this.line, this.fill, this.extra);
+  final List<({List<double> values, Color color})> extra;
   final List<double> positions, values;
   final int selected;
   final Color line, fill;
@@ -251,7 +255,8 @@ class _LinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
-    final lo = values.reduce(math.min), hi = values.reduce(math.max);
+    final all = [...values, for (final e in extra) ...e.values];
+    final lo = all.reduce(math.min), hi = all.reduce(math.max);
     final span = hi - lo < 1 ? 1.0 : hi - lo;
     Offset at(int i) => Offset(12 + positions[i] * (size.width - 24), size.height - 22 - (values[i] - lo) / span * (size.height - 44));
     final path = Path()..moveTo(at(0).dx, at(0).dy);
@@ -273,6 +278,21 @@ class _LinePainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round,
       );
+    for (final e in extra) {
+      final other = Path();
+      for (var i = 0; i < e.values.length; i++) {
+        final o = Offset(at(i).dx, size.height - 22 - (e.values[i] - lo) / span * (size.height - 44));
+        i == 0 ? other.moveTo(o.dx, o.dy) : other.lineTo(o.dx, o.dy);
+      }
+      canvas.drawPath(
+        other,
+        Paint()
+          ..color = e.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
     final p = at(selected.clamp(0, values.length - 1));
     final mark = Paint()
       ..color = Look.sun
@@ -286,50 +306,5 @@ class _LinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LinePainter old) => old.selected != selected || old.values != values || old.fill != fill;
-}
-
-/// Splits a rectangle into areas in proportion to [values] (largest first),
-/// keeping the pieces as square as it can.
-List<Rect> treemap(List<double> values, Rect area) {
-  final out = <Rect>[];
-  final total = values.fold<double>(0, (a, b) => a + b);
-  if (total <= 0 || area.isEmpty) return [for (final _ in values) Rect.zero];
-  final scaled = [for (final v in values) v / total * area.width * area.height];
-  var rest = area;
-  var i = 0;
-  double worst(List<double> row, double side) {
-    final sum = row.fold<double>(0, (a, b) => a + b);
-    final big = row.reduce(math.max), small = row.reduce(math.min);
-    return math.max(side * side * big / (sum * sum), sum * sum / (side * side * small));
-  }
-
-  while (i < scaled.length) {
-    final side = math.min(rest.width, rest.height);
-    final row = <double>[scaled[i++]];
-    while (i < scaled.length && worst([...row, scaled[i]], side) <= worst(row, side)) {
-      row.add(scaled[i++]);
-    }
-    final sum = row.fold<double>(0, (a, b) => a + b);
-    if (rest.width >= rest.height) {
-      final w = i >= scaled.length ? rest.width : sum / rest.height;
-      var y = rest.top;
-      for (final v in row) {
-        final h = v / sum * rest.height;
-        out.add(Rect.fromLTWH(rest.left, y, w, h));
-        y += h;
-      }
-      rest = Rect.fromLTRB(rest.left + w, rest.top, rest.right, rest.bottom);
-    } else {
-      final h = i >= scaled.length ? rest.height : sum / rest.width;
-      var x = rest.left;
-      for (final v in row) {
-        final w = v / sum * rest.width;
-        out.add(Rect.fromLTWH(x, rest.top, w, h));
-        x += w;
-      }
-      rest = Rect.fromLTRB(rest.left, rest.top + h, rest.right, rest.bottom);
-    }
-  }
-  return out;
+  bool shouldRepaint(_LinePainter old) => old.selected != selected || old.values != values || old.fill != fill || old.extra.length != extra.length;
 }

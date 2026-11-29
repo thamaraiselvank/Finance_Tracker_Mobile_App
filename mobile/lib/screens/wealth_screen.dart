@@ -5,7 +5,13 @@ import '../config.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../core/pro.dart';
 import '../widgets/common.dart';
+import '../widgets/pieces.dart';
+import '../widgets/top_actions.dart';
+import 'debts_screen.dart';
+import 'import_screen.dart';
+import 'insurance_screen.dart';
 import 'schedules_screen.dart' show markOccurrenceDone;
 import 'wealth_hero.dart';
 import 'wealth_overview.dart';
@@ -118,7 +124,13 @@ class _WealthScreenState extends State<WealthScreen> {
           final pnl = toDouble(s['total_assets_pnl']);
           final overview = s['overview'] as Map<String, dynamic>?;
           final body = <Widget>[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            const QuickLinks([
+              (icon: Icons.credit_card_outlined, label: 'Debts & loans', page: DebtsScreen(), pro: ProFeature.debts),
+              (icon: Icons.upload_file, label: 'Import holdings', page: ImportScreen(stocks: true), pro: ProFeature.import),
+              (icon: Icons.health_and_safety_outlined, label: 'Insurance', page: InsuranceScreen(), pro: ProFeature.insurance),
+            ]),
+            const SizedBox(height: 12),
             StatGrid(children: [
               StatTile(label: 'Total assets', value: state.money.compact(s['total_assets_current'], hidden: state.hideAmounts), subtitle: 'Includes account balances'),
               StatTile(label: 'Invested', value: state.money.compact(s['total_assets_invested'], hidden: state.hideAmounts)),
@@ -128,9 +140,26 @@ class _WealthScreenState extends State<WealthScreen> {
                 color: pnl >= 0 ? AppColors.income : AppColors.expense,
                 subtitle: percent(s['total_assets_pnl_pct']),
               ),
-              StatTile(label: 'Liabilities', value: state.money.compact(s['total_liabilities_outstanding'], hidden: state.hideAmounts), color: AppColors.expense),
-              StatTile(label: 'Monthly EMIs', value: state.money.compact(s['total_monthly_emi'], hidden: state.hideAmounts)),
+              StatTile(label: 'Holdings', value: '${classes.fold<int>(0, (n, c) => n + toInt(c['count']))}', subtitle: '${classes.length} kind${classes.length == 1 ? '' : 's'}'),
             ]),
+            Block(
+              color: Look.coral,
+              label: 'Debts and loans',
+              onTap: () => openPage(context, const DebtsScreen(), pro: ProFeature.debts),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('You owe', style: TextStyle(color: Look.onCoral, fontSize: 15, fontWeight: FontWeight.w600)),
+                    Text(state.money.compact(s['total_liabilities_outstanding'], hidden: state.hideAmounts), style: figure(30, color: Look.onCoral)),
+                    Text(
+                      toDouble(s['total_monthly_emi']) > 0 ? 'EMI ${state.money.compact(s['total_monthly_emi'], hidden: state.hideAmounts)} a month' : 'See or add loans',
+                      style: const TextStyle(color: Look.onCoral, fontSize: 14),
+                    ),
+                  ]),
+                ),
+                const Icon(Icons.arrow_forward, color: Look.onCoral),
+              ]),
+            ),
             if (s['passive_income'] is Map && classes.isNotEmpty) ...[
               const SectionHeader('Passive income'),
               _PassiveIncomeCard(

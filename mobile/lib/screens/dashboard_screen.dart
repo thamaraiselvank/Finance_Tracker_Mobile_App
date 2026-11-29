@@ -11,54 +11,16 @@ import '../core/theme.dart';
 import '../core/ui_prefs.dart';
 import '../widgets/common.dart';
 import '../widgets/pieces.dart';
+import '../widgets/top_actions.dart';
 import '../widgets/transaction_tile.dart';
+import 'debts_screen.dart';
 import 'essentials_screen.dart';
-import 'insights_screen.dart';
+import 'home_sections.dart';
 import 'trends_screen.dart';
-import 'review_inbox_screen.dart';
 import 'home_hero.dart';
 import 'story_screen.dart';
+import 'insurance_screen.dart';
 import 'schedules_screen.dart';
-
-/// Top 4 expense categories this month as labelled bars.
-class _TopSpending extends StatelessWidget {
-  const _TopSpending({required this.transactions, required this.total});
-  final List<Map<String, dynamic>> transactions;
-  final double total;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final byCat = <String, (double, String?)>{};
-    for (final t in transactions) {
-      final name = t['category_name']?.toString() ?? 'Uncategorised';
-      final prev = byCat[name];
-      byCat[name] = ((prev?.$1 ?? 0) + toDouble(t['amount']), t['category_color'] as String?);
-    }
-    final sorted = byCat.entries.toList()..sort((a, b) => b.value.$1.compareTo(a.value.$1));
-    final sum = total > 0 ? total : sorted.fold<double>(0, (s, e) => s + e.value.$1);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(children: [
-          for (var i = 0; i < sorted.length && i < 4; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(children: [
-                Row(children: [
-                  Expanded(child: Text(sorted[i].key, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  Text(state.money.format(sorted[i].value.$1, hidden: state.hideAmounts), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  SizedBox(width: 44, child: Text(percent(sum > 0 ? sorted[i].value.$1 / sum * 100 : 0, digits: 0), textAlign: TextAlign.right)),
-                ]),
-                const SizedBox(height: 4),
-                ProgressBar(value: sum > 0 ? sorted[i].value.$1 / sum : 0, color: blockColors[i].$1),
-              ]),
-            ),
-        ]),
-      ),
-    );
-  }
-}
 
 class DashboardData {
   final Map<String, dynamic> wealth;
@@ -80,11 +42,8 @@ class DashboardData {
 }
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, required this.onNavigate, this.onInbox});
+  const DashboardScreen({super.key, required this.onNavigate});
   final ValueChanged<int> onNavigate;
-
-  /// Opens the inbox the way the middle button does.
-  final VoidCallback? onInbox;
 
   @override
   State<DashboardScreen> createState() => DashboardScreenState();
@@ -152,7 +111,6 @@ class DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final theme = Theme.of(context);
     return Scaffold(
       body: AsyncView<DashboardData>(
         key: _view,
@@ -161,7 +119,6 @@ class DashboardScreenState extends State<DashboardScreen> {
           final income = toDouble(d.cashflow['total_income']);
           final expense = toDouble(d.cashflow['total_expense']);
           final net = toDouble(d.cashflow['net_savings']);
-          final savingsRate = income > 0 ? (net / income * 100) : 0.0;
           final goalTarget = toDouble(d.goals['total_target_amount']);
           final goalCurrent = toDouble(d.goals['total_current_amount']);
           final recent = (d.cashflow['recent_transactions'] as List? ?? []).cast<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
@@ -181,108 +138,108 @@ class DashboardScreenState extends State<DashboardScreen> {
           final now = DateTime.now();
           final pace = MonthPace.of(now: now, expenses: d.monthTransactions, limit: monthlyLimit(context), occurrences: d.occurrences);
           final challenge = context.watch<UiPrefs?>()?.challenge;
-          final bill = _dueSoon(d.occurrences).firstOrNull;
+          final due = _dueSoon(d.occurrences);
+          final bill = due.firstOrNull;
+          final past = ((d.trends['months'] as List?) ?? const [])
+              .cast<Map<String, dynamic>>()
+              .where((m) => m['partial'] != true && (toDouble(m['income']) > 0 || toDouble(m['expense']) > 0))
+              .toList();
+          final stories = buildStories(
+            now: now,
+            pace: pace,
+            monthExpenses: d.monthTransactions,
+            dueSoon: due,
+            hasLastMonth: d.lastMonth.isNotEmpty,
+            hasAny: d.lastMonth.isNotEmpty || d.monthTransactions.isNotEmpty,
+            pro: context.watch<ProStatus?>()?.isPro ?? true,
+            hasGoals: toInt(d.goals['active_goals']) > 0,
+            hasWealth: ((d.wealth['asset_classes'] as List?) ?? const []).isNotEmpty,
+          );
 
           final body = <Widget>[
             const SizedBox(height: 16),
-            _CaptureBanner(onReturn: reload, onOpen: widget.onInbox),
+            const _CaptureBanner(),
             IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (d.lastMonth.isNotEmpty) ...[
-                  Expanded(child: _StoryTile(month: DateTime(now.year, now.month - 1), onReturn: reload)),
-                  const SizedBox(width: 12),
-                ],
                 Expanded(
                   child: challenge != null && challenge.isFor(now)
                       ? _ChallengeTile(challenge: challenge, pace: pace, expenses: d.monthTransactions)
                       : _NoSpendTile(days: pace.noSpendDays),
                 ),
+                const SizedBox(width: 12),
+                Expanded(child: _PaceTile(pace: pace)),
               ]),
             ),
             if (bill != null) ...[const SizedBox(height: 12), _BillTicket(bill: bill, onPaid: reload)],
             const SizedBox(height: 12),
             Pressable(onTap: () => widget.onNavigate(2), child: _NetWorthCard(wealth: d.wealth, trends: d.trends)),
             SectionHeader('This month', trailing: d.trends.isEmpty ? null : TextButton(onPressed: openTrends, child: const Text('Compare'))),
-            StatGrid(children: [
-              StatTile(label: 'Income', value: state.money.compact(income, hidden: state.hideAmounts), color: AppColors.income, icon: Icons.south_west, subtitle: vs('income', income)),
-              StatTile(label: 'Expenses', value: state.money.compact(expense, hidden: state.hideAmounts), color: AppColors.expense, icon: Icons.north_east, subtitle: vs('expense', expense, lowerIsGood: true)),
-              StatTile(label: 'Net savings', value: state.money.compact(net, hidden: state.hideAmounts), color: net >= 0 ? AppColors.income : AppColors.expense, icon: Icons.savings_outlined, subtitle: vs('saved', net)),
-              StatTile(
-                label: 'Savings rate',
-                value: percent(savingsRate, digits: 0),
-                icon: Icons.percent,
-                subtitle: [
-                  if (lastRate != null) '$lastLabel ${percent(lastRate, digits: 0)}',
-                  'target ${percent(state.user?['target_savings_rate'], digits: 0)}',
-                ].join(' · '),
-              ),
-            ]),
-            InsightsCard(insights: d.insights, onChanged: reload),
-            if (d.trends['months'] is List) _RecentMonths(months: (d.trends['months'] as List).cast<Map<String, dynamic>>(), onMore: openTrends),
-            if (d.monthTransactions.isNotEmpty) ...[
-              SectionHeader('Top spending this month', trailing: TextButton(onPressed: () => widget.onNavigate(1), child: const Text('Breakdown'))),
-              _TopSpending(transactions: d.monthTransactions, total: expense),
+            CashFlow(
+              income: income,
+              expense: expense,
+              target: toDouble(state.user?['target_savings_rate']),
+              incomeNote: vs('income', income),
+              expenseNote: vs('expense', expense, lowerIsGood: true),
+              keptNote: vs('saved', net),
+              lastRate: lastRate,
+              lastLabel: lastLabel,
+            ),
+            ForYou(insights: d.insights, onChanged: reload),
+            if (past.isNotEmpty) ...[
+              SectionHeader('Previous months', trailing: TextButton(onPressed: openTrends, child: const Text('Trends'))),
+              MonthBars(months: past),
             ],
-            if (_dueSoon(d.occurrences).isNotEmpty) ...[
-              SectionHeader(
-                'Due in the next 7 days',
-                trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SchedulesScreen())), child: const Text('All bills')),
-              ),
-              Card(
-                child: Column(children: [
-                  for (final o in _dueSoon(d.occurrences).take(4))
-                    ListTile(
-                      dense: true,
-                      leading: Icon(
-                        o['status'] == 'overdue' ? Icons.error_outline : (o['flow_type'] == 'INCOME' ? Icons.south_west : Icons.event_outlined),
-                        color: o['status'] == 'overdue' ? AppColors.expense : (o['flow_type'] == 'INCOME' ? AppColors.income : theme.colorScheme.primary),
-                      ),
-                      title: Text(o['description'].toString()),
-                      subtitle: Text(o['status'] == 'overdue' ? 'Overdue since ${shortDate(toDate(o['occurrence_date']))}' : 'Due ${shortDate(toDate(o['occurrence_date']))}'),
-                      trailing: MoneyText(o['amount'], style: const TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                ]),
-              ),
+            if (d.monthTransactions.isNotEmpty) ...[
+              SectionHeader('Top spending', trailing: TextButton(onPressed: () => widget.onNavigate(1), child: const Text('Breakdown'))),
+              TopSpending(transactions: d.monthTransactions, total: expense, onTap: () => widget.onNavigate(1)),
+            ],
+            if (due.length > 1) ...[
+              SectionHeader('Also due this week', trailing: TextButton(onPressed: () => openPage(context, const SchedulesScreen()), child: const Text('All bills'))),
+              for (final o in due.skip(1).take(3)) Padding(padding: const EdgeInsets.only(bottom: 10), child: _BillTicket(bill: o, onPaid: reload)),
             ],
             const SectionHeader('Snapshot'),
-            Card(
-              child: Column(children: [
-                if (d.health.isNotEmpty) ...[
-                  _SnapshotRow(
-                    icon: Icons.monitor_heart_outlined,
-                    title: 'Financial health',
-                    subtitle: '${d.health['health_score_status'] ?? '—'} • ${toDouble(d.health['emergency_runway_months']).toStringAsFixed(1)} months emergency runway',
-                    trailing: '${toDouble(d.health['overall_health_score']).toStringAsFixed(1)}/10',
-                    progress: toDouble(d.health['overall_health_score']) / 10,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProGate(feature: ProFeature.health, child: EssentialsScreen()))),
-                  ),
-                  const Divider(height: 1),
-                ],
-                _SnapshotRow(
-                  icon: Icons.flag_outlined,
-                  title: 'Goals',
-                  subtitle: '${toInt(d.goals['active_goals'])} active • ${toInt(d.goals['completed_goals'])} completed',
-                  trailing: goalTarget > 0 ? percent(goalCurrent / goalTarget * 100, digits: 0) : '—',
-                  progress: goalTarget > 0 ? goalCurrent / goalTarget : null,
-                  onTap: () => widget.onNavigate(3),
-                ),
-                const Divider(height: 1),
-                _SnapshotRow(
-                  icon: Icons.credit_card_outlined,
-                  title: 'Debt outstanding',
-                  subtitle: '${toInt(d.debts['number_of_debts'])} debts • EMI ${state.money.compact(d.debts['total_monthly_emi'], hidden: state.hideAmounts)}/mo',
-                  trailing: state.money.compact(d.wealth['total_liabilities_outstanding'], hidden: state.hideAmounts),
-                  onTap: () => widget.onNavigate(4),
-                ),
-                const Divider(height: 1),
-                _SnapshotRow(
-                  icon: Icons.health_and_safety_outlined,
-                  title: 'Insurance',
-                  subtitle: '${toInt(d.insurance['active_policies'])} active policies',
-                  trailing: state.money.compact(d.insurance['total_sum_insured'], hidden: state.hideAmounts),
-                  onTap: () => widget.onNavigate(4),
-                ),
-              ]),
+            TileRow(
+              FactTile(
+                icon: Icons.monitor_heart_outlined,
+                label: 'Health',
+                value: d.health.isEmpty ? '–' : '${toDouble(d.health['overall_health_score']).toStringAsFixed(1)}/10',
+                note: '${d.health['health_score_status'] ?? 'Not worked out yet'}',
+                bg: const Color(0xFF5B2A66),
+                fg: Colors.white,
+                progress: d.health.isEmpty ? null : toDouble(d.health['overall_health_score']) / 10,
+                onTap: () => openPage(context, const EssentialsScreen(), pro: ProFeature.health),
+              ),
+              FactTile(
+                icon: Icons.flag_outlined,
+                label: 'Goals',
+                value: goalTarget > 0 ? percent(goalCurrent / goalTarget * 100, digits: 0) : 'None yet',
+                note: '${toInt(d.goals['active_goals'])} active · ${toInt(d.goals['completed_goals'])} done',
+                bg: const Color(0xFF0B5B4F),
+                fg: Colors.white,
+                progress: goalTarget > 0 ? goalCurrent / goalTarget : null,
+                onTap: () => widget.onNavigate(3),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TileRow(
+              FactTile(
+                icon: Icons.credit_card_outlined,
+                label: 'Debt',
+                value: state.money.compact(d.wealth['total_liabilities_outstanding'], hidden: state.hideAmounts),
+                note: 'EMI ${state.money.compact(d.debts['total_monthly_emi'], hidden: state.hideAmounts)} a month',
+                bg: Look.coral,
+                fg: Look.onCoral,
+                onTap: () => openPage(context, const DebtsScreen(), pro: ProFeature.debts),
+              ),
+              FactTile(
+                icon: Icons.health_and_safety_outlined,
+                label: 'Insurance',
+                value: state.money.compact(d.insurance['total_sum_insured'], hidden: state.hideAmounts),
+                note: '${toInt(d.insurance['active_policies'])} active polic${toInt(d.insurance['active_policies']) == 1 ? 'y' : 'ies'}',
+                bg: Look.sun,
+                fg: Look.onSun,
+                onTap: () => openPage(context, const InsuranceScreen(), pro: ProFeature.insurance),
+              ),
             ),
             if (gaps.isNotEmpty) ...[
               const SectionHeader('Needs attention'),
@@ -303,7 +260,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 40),
           ];
           return ListView(padding: EdgeInsets.zero, children: [
-            SpendHero(pace: pace, expenses: d.monthTransactions, onMore: () => widget.onNavigate(4)),
+            SpendHero(pace: pace, expenses: d.monthTransactions, stories: stories, onReturn: reload),
             for (final w in body) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w),
           ]);
         },
@@ -315,20 +272,12 @@ class DashboardScreenState extends State<DashboardScreen> {
 /// Phone-only version: "N payments to review", or an invitation to turn on
 /// reading bank SMS. Hidden in the cloud version.
 class _CaptureBanner extends StatelessWidget {
-  const _CaptureBanner({required this.onReturn, this.onOpen});
-  final VoidCallback onReturn;
-  final VoidCallback? onOpen;
+  const _CaptureBanner();
 
   @override
   Widget build(BuildContext context) {
     final sync = context.watch<SmsSync?>();
     if (sync == null) return const SizedBox.shrink();
-
-    Future<void> open() async {
-      if (onOpen != null) return onOpen!();
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewInboxScreen(cards: true)));
-      onReturn();
-    }
 
     final (IconData icon, String title, String subtitle) = switch (sync) {
       _ when sync.pendingCount > 0 => (
@@ -350,7 +299,7 @@ class _CaptureBanner extends StatelessWidget {
       child: Block(
         color: Look.sun,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-        onTap: open,
+        onTap: () => openInbox(context),
         child: Row(children: [
           if (sync.pendingCount > 0) Text('${sync.pendingCount}', style: figure(40, color: Look.onSun)) else Icon(icon, color: Look.onSun, size: 30),
           const SizedBox(width: 14),
@@ -364,66 +313,6 @@ class _CaptureBanner extends StatelessWidget {
         ]),
       ),
     );
-  }
-}
-
-/// Earned / spent / saved for the last three full months, on the Home screen.
-class _RecentMonths extends StatelessWidget {
-  const _RecentMonths({required this.months, required this.onMore});
-  final List<Map<String, dynamic>> months;
-  final VoidCallback onMore;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final theme = Theme.of(context);
-    // Newest first: the month before it is the next item.
-    final past = months.where((m) => m['partial'] != true && (toDouble(m['income']) > 0 || toDouble(m['expense']) > 0)).toList().reversed.toList();
-    if (past.isEmpty) return const SizedBox.shrink();
-    String c(dynamic v) => state.money.compact(v, hidden: state.hideAmounts);
-    final muted = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionHeader('Previous months', trailing: TextButton(onPressed: onMore, child: const Text('Trends'))),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Column(children: [
-            Row(children: [
-              Expanded(flex: 3, child: Text('Month', style: muted)),
-              Expanded(flex: 3, child: Text('Earned', style: muted, textAlign: TextAlign.right)),
-              Expanded(flex: 3, child: Text('Spent', style: muted, textAlign: TextAlign.right)),
-              Expanded(flex: 3, child: Text('Saved', style: muted, textAlign: TextAlign.right)),
-            ]),
-            for (var i = 0; i < past.length && i < 3; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Row(children: [
-                  Expanded(flex: 3, child: Text(past[i]['label'] as String, style: const TextStyle(fontWeight: FontWeight.w600))),
-                  Expanded(flex: 3, child: Text(c(past[i]['income']), textAlign: TextAlign.right)),
-                  Expanded(
-                    flex: 3,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text(c(past[i]['expense'])),
-                      // Against the month before it.
-                      if (i + 1 < past.length)
-                        if (changeOf(toDouble(past[i]['expense']), toDouble(past[i + 1]['expense']), lowerIsGood: true) case final ch?)
-                          Text(ch.text, style: TextStyle(fontSize: 11, color: ch.color, fontWeight: FontWeight.w600)),
-                    ]),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      c(past[i]['saved']),
-                      textAlign: TextAlign.right,
-                      style: TextStyle(fontWeight: FontWeight.w700, color: toDouble(past[i]['saved']) >= 0 ? AppColors.income : AppColors.expense),
-                    ),
-                  ),
-                ]),
-              ),
-          ]),
-        ),
-      ),
-    ]);
   }
 }
 
@@ -485,49 +374,6 @@ class _NetWorthCard extends StatelessWidget {
         const SizedBox(height: 2),
         Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
       ]);
-}
-
-class _SnapshotRow extends StatelessWidget {
-  const _SnapshotRow({required this.icon, required this.title, required this.subtitle, required this.trailing, this.progress, this.onTap});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String trailing;
-  final double? progress;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListTile(
-      onTap: onTap,
-      leading: Icon(icon, color: theme.colorScheme.primary),
-      title: Text(title),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
-        if (progress != null) ...[const SizedBox(height: 6), ProgressBar(value: progress!)],
-      ]),
-      trailing: Text(trailing, style: const TextStyle(fontWeight: FontWeight.w700)),
-    );
-  }
-}
-
-/// Last month, told in a few pages.
-class _StoryTile extends StatelessWidget {
-  const _StoryTile({required this.month, required this.onReturn});
-  final DateTime month;
-  final VoidCallback onReturn;
-
-  @override
-  Widget build(BuildContext context) => Block(
-        color: Look.blue,
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StoryScreen(month: month))).then((_) => onReturn()),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          const Icon(Icons.auto_stories_outlined, color: Look.sun, size: 28),
-          const SizedBox(height: 14),
-          Text('Your ${DateFormat('MMMM').format(month)} story', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
-        ]),
-      );
 }
 
 class _NoSpendTile extends StatelessWidget {
@@ -617,6 +463,41 @@ class _BillTicket extends StatelessWidget {
           },
           child: Text(income ? 'Received' : 'Mark paid'),
         ),
+      ]),
+    );
+  }
+}
+
+/// How the month is going against the limit: spending so far, and how much
+/// of the month has passed.
+class _PaceTile extends StatelessWidget {
+  const _PaceTile({required this.pace});
+  final MonthPace pace;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final limit = pace.limit;
+    if (limit == null) {
+      return Block(
+        onTap: () => showLimitSheet(context, pace),
+        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Icon(Icons.speed_outlined, size: 28, color: AppColors.brand),
+          SizedBox(height: 10),
+          Text('Set a monthly limit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
+        ]),
+      );
+    }
+    final used = pace.spent / limit, passed = pace.today / pace.days.length;
+    final ahead = used > passed + 0.05;
+    return Block(
+      onTap: () => showLimitSheet(context, pace),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text('${(used * 100).round()}%', style: figure(34, color: ahead ? AppColors.expense : look.ink)),
+        const SizedBox(height: 8),
+        ProgressBar(value: used, color: ahead ? AppColors.expense : AppColors.brand),
+        const SizedBox(height: 6),
+        Text('of the limit, ${(passed * 100).round()}% of the month', style: TextStyle(fontSize: 13, color: look.mute, height: 1.3)),
       ]),
     );
   }

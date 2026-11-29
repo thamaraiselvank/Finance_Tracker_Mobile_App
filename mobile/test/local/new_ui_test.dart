@@ -6,9 +6,11 @@ import 'package:finance_tracker_mobile/core/theme.dart';
 import 'package:finance_tracker_mobile/core/ui_prefs.dart';
 import 'package:finance_tracker_mobile/local/local_db.dart';
 import 'package:finance_tracker_mobile/local/local_services.dart';
+import 'package:finance_tracker_mobile/screens/feed_screen.dart';
 import 'package:finance_tracker_mobile/screens/goal_tank.dart';
 import 'package:finance_tracker_mobile/screens/home_shell.dart';
 import 'package:finance_tracker_mobile/screens/review_inbox_screen.dart';
+import 'package:finance_tracker_mobile/screens/story_screen.dart';
 import 'package:finance_tracker_mobile/services/services.dart';
 import 'package:finance_tracker_mobile/widgets/pieces.dart';
 import 'package:flutter/services.dart';
@@ -93,26 +95,31 @@ void main() {
     });
   });
 
-  test('blocks fill the space in proportion and never overlap', () {
-    const area = Rect.fromLTWH(0, 0, 350, 280);
-    for (final values in <List<double>>[
-      [1.0],
-      [5.0, 1.0],
-      [16000.0, 8143, 5229, 3957, 3904, 3836, 400],
-      [1.0, 1, 1, 1, 1, 1, 1],
-    ]) {
-      final r = treemap(values, area);
-      final total = values.reduce((a, b) => a + b);
-      for (var i = 0; i < r.length; i++) {
-        expect(r[i].width * r[i].height, closeTo(values[i] / total * area.width * area.height, 1));
-        expect(r[i].left >= -0.01 && r[i].top >= -0.01 && r[i].right <= 350.01 && r[i].bottom <= 280.01, isTrue);
-        for (var k = 0; k < i; k++) {
-          final o = r[i].intersect(r[k]);
-          expect(o.width > 0.01 && o.height > 0.01, isFalse);
-        }
-      }
-    }
-    expect(treemap([0, 0], area), [Rect.zero, Rect.zero]);
+  test('a week and a year for the stories', () {
+    final w = WeekStory(
+      start: DateTime(2026, 11, 16),
+      expenses: [spend('2026-11-16', 100, text: 'Tea'), spend('2026-11-22', 900, text: 'Shoes'), spend('2026-11-23', 5000)],
+      before: [spend('2026-11-10', 400)],
+    );
+    expect([w.spent, w.spentBefore, w.quietDays, w.biggestDay], [1000, 400, 5, 6]);
+    expect(w.top.first.amount, 5000);
+
+    final y = YearStory(year: 2026, months: 3, transactions: [
+      for (var m = 1; m <= 3; m++) {'type': 'INCOME', 'date': '2026-0$m-01', 'amount': 1000 * m},
+      spend('2026-01-05', 200),
+      spend('2026-02-05', 1500, category: 'Rent'),
+      spend('2025-12-31', 9999),
+    ]);
+    expect([y.income, y.spent, y.categories.first.name], [6000, 1700, 'Rent']);
+    expect(y.best, (month: 1, saved: 800.0), reason: 'March is still going');
+  });
+
+  test('days in a row', () {
+    final today = DateTime(2026, 3, 1, 9);
+    expect(nextStreak(last: null, streak: 0, today: today), 1);
+    expect(nextStreak(last: DateTime(2026, 3, 1), streak: 4, today: today), 4);
+    expect(nextStreak(last: DateTime(2026, 2, 28), streak: 4, today: today), 5);
+    expect(nextStreak(last: DateTime(2026, 2, 27), streak: 4, today: today), 1);
   });
 
   group('screens', () {
@@ -137,7 +144,7 @@ void main() {
     });
     tearDown(() => db.close());
 
-    Future<void> show(WidgetTester t, Widget home, {double textScale = 1, Brightness brightness = Brightness.light, Size size = const Size(1080, 2400)}) async {
+    Future<void> show(WidgetTester t, Widget home, {double textScale = 1, Brightness brightness = Brightness.light, Size size = const Size(1080, 2400), bool settle = true}) async {
       t.view.physicalSize = size;
       t.view.devicePixelRatio = 2.75;
       addTearDown(t.view.reset);
@@ -154,7 +161,7 @@ void main() {
           home: home,
         ),
       ));
-      await t.pumpAndSettle();
+      settle ? await t.pumpAndSettle() : await t.pump();
       expect(t.takeException(), isNull);
     }
 
@@ -171,19 +178,85 @@ void main() {
       ]) {
         await show(t, HomeShell(key: UniqueKey()), brightness: b, textScale: scale, size: size);
         expect(find.text('Spent this month'), findsOneWidget);
-        for (final tab in ['Money', 'Wealth', 'Goals', 'Home']) {
+        for (final tab in ['Money', 'Wealth', 'Goals', 'Plan', 'Home']) {
           await t.tap(find.text(tab).last);
           await t.pumpAndSettle();
           expect(t.takeException(), isNull, reason: '$tab $b $scale');
+          expect(find.byTooltip('Profile'), findsWidgets, reason: 'profile on $tab');
+          expect(find.byTooltip('Inbox'), findsWidgets, reason: 'inbox on $tab');
         }
       }
     });
 
-    testWidgets('the profile button opens More', (t) async {
+    testWidgets('profile and inbox open from the top', (t) async {
       await show(t, const HomeShell());
-      await t.tap(find.byTooltip('Profile and more'));
+      await t.tap(find.byTooltip('Profile').first);
       await t.pumpAndSettle();
-      expect(find.text('Money tools'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      await t.tap(find.text('All features'));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.text('Debts & loans'), 200, scrollable: find.byType(Scrollable).first);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Inbox').first);
+      await t.pumpAndSettle();
+      expect(find.text('All caught up'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('stories open, move on with a tap, and end', (t) async {
+      await s.accounts.create({'name': 'HDFC', 'account_type': 'SAVINGS', 'balance': 5000});
+      final acc = (await s.accounts.list()).single['id'];
+      final now = DateTime.now();
+      for (final d in [now, DateTime(now.year, now.month - 1, 3), DateTime(now.year, now.month, now.day - 8)]) {
+        await s.transactions.create({'account_id': acc, 'type': 'EXPENSE', 'amount': 250, 'date': apiDate(d), 'description': 'Lunch', 'category_id': '00000000-0000-0000-0000-000000000011'});
+      }
+      await show(t, const HomeShell());
+      await t.tap(find.text('Today').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(StoryViewer), findsOneWidget);
+      expect(find.text('Tap to go on · hold to pause'), findsOneWidget);
+      // Tap through everything; the challenge page needs its own button.
+      for (var i = 0; i < 40 && find.byType(StoryViewer).evaluate().isNotEmpty; i++) {
+        final done = find.text('Done');
+        done.evaluate().isNotEmpty ? await t.tap(done) : await t.tapAt(const Offset(330, 600));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        expect(t.takeException(), isNull, reason: 'tap $i');
+      }
+      await t.pumpAndSettle();
+      expect(find.byType(StoryViewer), findsNothing);
+    });
+
+    testWidgets('a story page moves on by itself', (t) async {
+      final story = Story(id: 'x', label: 'x', title: 'Mine', icon: Icons.star, color: Colors.green, load: (_) async => [
+            StoryPage(Colors.black, Colors.white, (_) => const Text('first')),
+            StoryPage(Colors.black, Colors.white, (_) => const Text('second'), wait: true),
+          ]);
+      await show(t, StoryViewer(stories: [story]), settle: false);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('first'), findsOneWidget);
+      await t.pump(const Duration(seconds: 8));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('second'), findsOneWidget);
+      await t.pump(const Duration(seconds: 20));
+      expect(find.text('second'), findsOneWidget, reason: 'a page that asks something waits');
+    });
+
+    testWidgets('the feed goes one insight at a time and hides one', (t) async {
+      final items = [
+        for (final (i, sev) in ['alert', 'good'].indexed) {'key': 'k$i', 'kind': 'budget', 'severity': sev, 'title': 'Insight $i', 'body': 'Body $i', 'target': 'budgets'},
+      ];
+      await show(t, FeedScreen(insights: items));
+      expect(find.text('1 of 2'), findsOneWidget);
+      await t.tap(find.text('Hide').first);
+      await t.pumpAndSettle();
+      expect(find.text('Insight 1'), findsOneWidget);
+      expect(find.text('1 of 1'), findsOneWidget);
+      await t.fling(find.text('Insight 1'), const Offset(0, -600), 2000);
+      await t.pumpAndSettle();
+      expect(find.text('You’re up to date'), findsOneWidget);
     });
 
     testWidgets('dragging along the bars changes the day', (t) async {

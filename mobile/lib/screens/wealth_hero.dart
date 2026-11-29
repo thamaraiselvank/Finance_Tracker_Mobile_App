@@ -8,7 +8,7 @@ import '../export/export_data.dart' show ExportSection;
 import '../services/services.dart';
 import '../widgets/pieces.dart';
 import 'export_screen.dart' show ExportButton;
-import 'home_shell.dart' show HideAmountsButton;
+import '../widgets/top_actions.dart';
 
 /// Top of Wealth: net worth, and how it moved, as a line to drag along.
 class WealthHero extends StatefulWidget {
@@ -26,6 +26,9 @@ class _WealthHeroState extends State<WealthHero> {
   static const _ranges = {'1M': 30, '3M': 91, '6M': 182, '1Y': 365, 'All': null};
   String? _range;
   int? _picked;
+
+  /// Show what is owned and owed, not only the difference.
+  bool _split = false;
 
   List<Json> _inRange(String range) {
     final h = widget.history;
@@ -62,15 +65,15 @@ class _WealthHeroState extends State<WealthHero> {
       color: look.wealth,
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        IconButtonTheme(
-          data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Colors.white)),
+        IconTheme(
+          data: const IconThemeData(color: Colors.white),
           child: Padding(
-            padding: const EdgeInsets.only(left: 8, right: 8),
+            padding: const EdgeInsets.only(left: 8, right: 20, top: 6),
             child: Row(children: [
               if (Navigator.canPop(context)) const BackButton(color: Colors.white) else const SizedBox(width: 12),
               Expanded(child: Text('Wealth', style: figure(26, color: Colors.white))),
-              const ExportButton(sections: {ExportSection.holdings}),
-              const HideAmountsButton(),
+              IconButtonTheme(data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Colors.white)), child: const ExportButton(sections: {ExportSection.holdings})),
+              TopActions(onColour: true, soft: look.wealthSoft),
             ]),
           ),
         ),
@@ -90,10 +93,43 @@ class _WealthHeroState extends State<WealthHero> {
             onSelect: (k) => setState(() => _picked = k),
             line: const Color(0xFF8FC7FF),
             fill: look.wealthSoft,
+            extra: [
+              if (_split) ...[
+                (values: [for (final h in shown) toDouble(h['assets'])], color: const Color(0xFF8FE0C4)),
+                (values: [for (final h in shown) toDouble(h['liabilities'])], color: Look.coral),
+              ],
+            ],
             semantics: '$when ${m(value)}. $note',
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            padding: const EdgeInsets.fromLTRB(20, 8, 14, 0),
+            child: Row(children: [
+              Expanded(
+                child: !_split
+                    ? const Text('Net worth only', style: TextStyle(color: Colors.white, fontSize: 14))
+                    : Wrap(spacing: 14, runSpacing: 2, children: [
+                        for (final (color, label) in [
+                          (const Color(0xFF8FE0C4), 'Own ${state.money.compact(shown[i]['assets'], hidden: state.hideAmounts)}'),
+                          (Look.coral, 'Owe ${state.money.compact(shown[i]['liabilities'], hidden: state.hideAmounts)}'),
+                        ])
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                            const SizedBox(width: 6),
+                            Text(label, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                          ]),
+                      ]),
+              ),
+              Flexible(
+                child: TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Look.sun),
+                  onPressed: () => setState(() => _split = !_split),
+                  child: Text(_split ? 'Net worth only' : 'Show own and owe'),
+                ),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
             child: Row(children: [
               for (final r in _ranges.keys)
                 Expanded(

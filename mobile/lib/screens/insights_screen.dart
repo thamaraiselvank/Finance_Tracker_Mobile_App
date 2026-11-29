@@ -34,7 +34,7 @@ String maskAmounts(BuildContext context, String text) {
   return text.replaceAll(RegExp('${RegExp.escape(symbol)}[0-9][0-9,]*(\\.[0-9]+)?'), '$symbol ••••');
 }
 
-({IconData icon, Color color}) _look(BuildContext context, Json insight) {
+({IconData icon, Color color}) insightLook(BuildContext context, Json insight) {
   final icon = switch (insight['kind']) {
     'budget' => Icons.account_balance_wallet_outlined,
     'spending' => insight['severity'] == 'good' ? Icons.trending_down : Icons.trending_up,
@@ -64,7 +64,7 @@ class InsightTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = _look(context, insight);
+    final look = insightLook(context, insight);
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: look.color.withValues(alpha: 0.14),
@@ -79,38 +79,6 @@ class InsightTile extends StatelessWidget {
         onReturn?.call();
       },
     );
-  }
-}
-
-/// Home screen: the top few insights, with a link to all of them.
-class InsightsCard extends StatelessWidget {
-  const InsightsCard({super.key, required this.insights, required this.onChanged});
-  final List<Json> insights;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    if (insights.isEmpty) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionHeader(
-        'For you',
-        trailing: TextButton(
-          onPressed: () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const InsightsScreen()));
-            onChanged();
-          },
-          child: Text(insights.length > 3 ? 'See all ${insights.length}' : 'See all'),
-        ),
-      ),
-      Card(
-        child: Column(children: [
-          for (var i = 0; i < insights.length && i < 3; i++) ...[
-            if (i > 0) const Divider(height: 1, indent: 72),
-            InsightTile(insight: insights[i], onReturn: onChanged),
-          ],
-        ]),
-      ),
-    ]);
   }
 }
 

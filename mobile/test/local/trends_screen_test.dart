@@ -102,7 +102,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Net worth today'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Assets and debts over time'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Show own and owe'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Owe ₹'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Where your money sits'), 300, scrollable: find.byType(Scrollable).first);
     await tester.scrollUntilVisible(find.text('Doing best'), 300, scrollable: find.byType(Scrollable).first);
     await tester.scrollUntilVisible(find.text('Down so far'), 300, scrollable: find.byType(Scrollable).first);

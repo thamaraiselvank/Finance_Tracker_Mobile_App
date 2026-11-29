@@ -167,3 +167,73 @@ class Challenge {
     return (value: value, fraction: target <= 0 ? 0 : (value / target).clamp(0, 1).toDouble(), ok: ok);
   }
 }
+
+/// A finished Monday-to-Sunday week, for the story.
+class WeekStory {
+  WeekStory({required this.start, required List<Entry> expenses, required List<Entry> before}) {
+    days = List<double>.filled(7, 0);
+    for (final t in expenses) {
+      final d = toDate(t['date']);
+      if (d == null) continue;
+      final i = DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+      if (i >= 0 && i < 7) days[i] += toDouble(t['amount']);
+    }
+    spentBefore = before.fold(0, (s, t) => s + toDouble(t['amount']));
+    final sorted = [...expenses]..sort((a, b) => toDouble(b['amount']).compareTo(toDouble(a['amount'])));
+    top = [
+      for (final t in sorted.take(3))
+        if (toDate(t['date']) != null) (name: t['description']?.toString() ?? 'Payment', date: toDate(t['date'])!, amount: toDouble(t['amount'])),
+    ];
+  }
+
+  final DateTime start;
+  late final List<double> days;
+  late final double spentBefore;
+  late final List<({String name, DateTime date, double amount})> top;
+
+  double get spent => days.fold(0, (a, b) => a + b);
+  int get quietDays => days.where((v) => v == 0).length;
+  int get biggestDay => days.indexOf(days.reduce(math.max));
+}
+
+/// This year up to now, for the story.
+class YearStory {
+  YearStory({required int year, required int months, required List<Entry> transactions}) {
+    spentByMonth = List<double>.filled(months, 0);
+    final earned = List<double>.filled(months, 0);
+    final cats = <String, double>{};
+    for (final t in transactions) {
+      final d = toDate(t['date']);
+      if (d == null || d.year != year || d.month > months) continue;
+      final a = toDouble(t['amount']);
+      if (t['type'] == 'INCOME') earned[d.month - 1] += a;
+      if (t['type'] == 'EXPENSE') {
+        spentByMonth[d.month - 1] += a;
+        cats[_name(t)] = (cats[_name(t)] ?? 0) + a;
+      }
+    }
+    income = earned.fold(0, (a, b) => a + b);
+    categories = [for (final e in cats.entries) (name: e.key, amount: e.value)]..sort((a, b) => b.amount.compareTo(a.amount));
+    // The month that is still going can't be the best yet.
+    ({int month, double saved})? top;
+    for (var i = 0; i < months - 1; i++) {
+      final saved = earned[i] - spentByMonth[i];
+      if (earned[i] > 0 && saved > 0 && (top == null || saved > top.saved)) top = (month: i + 1, saved: saved);
+    }
+    best = top;
+  }
+
+  late final List<double> spentByMonth;
+  late final double income;
+  late final List<({String name, double amount})> categories;
+  late final ({int month, double saved})? best;
+  double get spent => spentByMonth.fold(0, (a, b) => a + b);
+}
+
+/// Days in a row the app was opened, given the last day and the run so far.
+int nextStreak({required DateTime? last, required int streak, required DateTime today}) {
+  if (last == null) return 1;
+  final gap = DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(last.year, last.month, last.day)).inDays;
+  if (gap == 0) return math.max(1, streak);
+  return gap == 1 ? streak + 1 : 1;
+}

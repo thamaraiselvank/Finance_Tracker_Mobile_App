@@ -5,6 +5,7 @@ import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/pro.dart';
 import '../widgets/common.dart';
+import '../widgets/top_actions.dart';
 import 'budgets_tab.dart';
 import 'home_shell.dart';
 import 'transactions_tab.dart';
@@ -33,6 +34,7 @@ class MoneyScreen extends StatelessWidget {
       child: const Scaffold(
         appBar: AppScaffoldBar(
           title: 'Money',
+          tabs: true,
           bottom: TabBar(padding: EdgeInsets.symmetric(horizontal: 12), tabs: [Tab(text: 'Activity'), Tab(text: 'Budgets'), Tab(text: 'Accounts')]),
         ),
         body: TabBarView(children: [TransactionsTab(), BudgetsTab(), AccountsTab()]),
@@ -42,9 +44,12 @@ class MoneyScreen extends StatelessWidget {
 }
 
 class AppScaffoldBar extends StatelessWidget implements PreferredSizeWidget {
-  const AppScaffoldBar({super.key, required this.title, this.bottom, this.actions = const []});
+  const AppScaffoldBar({super.key, required this.title, this.bottom, this.actions = const [], this.tabs = false});
   final String title;
   final PreferredSizeWidget? bottom;
+
+  /// A main tab: inbox and profile at the top too.
+  final bool tabs;
 
   /// Shown before the hide-amounts button.
   final List<Widget> actions;
@@ -53,7 +58,7 @@ class AppScaffoldBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
-  Widget build(BuildContext context) => AppBar(title: Text(title), actions: [...actions, const HideAmountsButton()], bottom: bottom);
+  Widget build(BuildContext context) => AppBar(title: Text(title), actions: [...actions, if (tabs) ...const [TopActions(), SizedBox(width: 12)] else const HideAmountsButton()], bottom: bottom);
 }
 
 // ---------------------------------------------------------------------------

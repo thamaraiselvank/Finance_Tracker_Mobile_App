@@ -11,6 +11,8 @@ import '../core/theme.dart';
 import '../core/ui_prefs.dart';
 import '../widgets/common.dart';
 import '../widgets/pieces.dart';
+import '../widgets/top_actions.dart';
+import 'story_screen.dart';
 
 /// The user's monthly limit: their own choice, else what their income and
 /// savings target leave.
@@ -23,12 +25,12 @@ double? monthlyLimit(BuildContext context) {
 /// Top of Home: what is safe to spend today, and the month as bars to drag
 /// along.
 class SpendHero extends StatefulWidget {
-  const SpendHero({super.key, required this.pace, required this.expenses, required this.onMore});
+  const SpendHero({super.key, required this.pace, required this.expenses, required this.stories, this.onReturn});
   final MonthPace pace;
   final List<Map<String, dynamic>> expenses;
 
-  /// Opens More (profile, tools, settings).
-  final VoidCallback onMore;
+  final List<Story> stories;
+  final VoidCallback? onReturn;
 
   @override
   State<SpendHero> createState() => _SpendHeroState();
@@ -57,6 +59,7 @@ class _SpendHeroState extends State<SpendHero> {
     final state = context.watch<AppState>();
     final look = Look.of(context);
     final pace = widget.pace;
+    final streak = context.watch<UiPrefs?>()?.streak ?? 1;
     final now = DateTime.now();
     String m(double v) => state.money.format(v, hidden: state.hideAmounts);
 
@@ -96,20 +99,25 @@ class _SpendHeroState extends State<SpendHero> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(DateFormat('EEE, d MMMM').format(now), style: TextStyle(color: look.heroMute, fontSize: 13)),
+              Row(children: [
+                Flexible(child: Text(DateFormat('EEE, d MMM').format(now), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: look.heroMute, fontSize: 13))),
+                if (streak >= 2) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.local_fire_department, size: 15, color: Look.sun),
+                  Flexible(child: Text('$streak days', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Look.sun, fontSize: 13, fontWeight: FontWeight.w700))),
+                ],
+              ]),
               Text('${_greeting(now)}, ${state.displayName.split(' ').first}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
             ]),
           ),
-          RoundIcon(
-            icon: state.hideAmounts ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-            tooltip: state.hideAmounts ? 'Show amounts' : 'Hide amounts',
-            onPressed: context.read<AppState>().toggleHideAmounts,
-            background: look.heroSoft,
-          ),
-          const SizedBox(width: 4),
-          RoundIcon(icon: Icons.person_outline, tooltip: 'Profile and more', onPressed: widget.onMore, background: look.heroSoft),
+          const SizedBox(width: 8),
+          const TopActions(onColour: true),
         ]),
+        if (widget.stories.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          StoryRow(stories: widget.stories, onReturn: widget.onReturn),
+        ],
         const SizedBox(height: 14),
         Pressable(
           onTap: () => showLimitSheet(context, pace),
