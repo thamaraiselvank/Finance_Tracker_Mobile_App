@@ -120,9 +120,6 @@ void main() {
       expect(cleanAmount('(200.00)'), -200);
       expect(cleanAmount('Rs.99'), 99);
       expect(cleanAmount('abc'), 0);
-      expect(cellAmount('12,345.00 Cr'), 12345);
-      expect(cellAmount('Swiggy'), isNull);
-      expect(cellAmount(''), 0);
     });
 
     test('opening / closing balance lines are skipped', () {

@@ -102,7 +102,8 @@ class LocalImportService implements ImportService {
 
   Future<Map<String, dynamic>> _parsePdf(Uint8List data, String filename, String? password) async {
     final words = await _pdf.read(data, password: password);
-    final records = parseLayoutPages(words.pages);
+    final layout = readStatementPages(words.pages);
+    final records = layout.records;
     if (records.length > maxStatementRows) {
       throw const UnreadableFileException('This statement contains more than $maxStatementRows transactions. Please split it into smaller files.');
     }
@@ -112,6 +113,15 @@ class LocalImportService implements ImportService {
           'If your bank offers it, download the statement as Excel or CSV instead.');
     }
     final ocrPages = words.pages.where((p) => p.ocr).length;
+    final breaks = layout.balanceBreaks;
+    final notices = [
+      if (ocrPages > 0) '$ocrPages scanned page${ocrPages == 1 ? ' was' : 's were'} read with text recognition. Check amounts and dates before importing.',
+      if (breaks > 0)
+        'In $breaks place${breaks == 1 ? '' : 's'} the balance on the statement does not add up with the amounts read. '
+            'A payment may be missing or misread there. Those rows are marked for you to check.'
+      else if (layout.balanceChecked == 0)
+        'The running balance could not be used to check this statement. Compare the rows with your PDF before importing.',
+    ];
     return {
       'success': true,
       'filename': filename,
@@ -119,7 +129,7 @@ class LocalImportService implements ImportService {
       'total_rows_found': records.length,
       'parsed_rows_count': records.length,
       'preview': records,
-      if (ocrPages > 0) 'review_notice': '$ocrPages scanned page${ocrPages == 1 ? ' was' : 's were'} read with text recognition. Check amounts and dates before importing.',
+      if (notices.isNotEmpty) 'review_notice': notices.join('\n'),
     };
   }
 

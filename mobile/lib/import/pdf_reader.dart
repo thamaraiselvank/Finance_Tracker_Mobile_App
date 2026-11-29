@@ -66,9 +66,9 @@ class PdfiumStatementReader implements StatementPdfReader {
       try {
         for (final (i, page) in doc.pages.indexed) {
           final raw = await page.loadText();
-          final words = raw == null ? <PageWord>[] : wordsFromChars(raw.fullText, raw.charRects, page.height);
-          final textChars = words.fold<int>(0, (n, w) => n + w.text.length);
-          if (textChars >= 40) {
+          final words = raw == null ? <PageWord>[] : wordsFromChars(raw.fullText, uprightRects(raw.charRects, page.rotation, page.width, page.height), page.height);
+          final hasText = words.fold<int>(0, (n, w) => n + w.text.length) >= 40;
+          if (looksReadable(words) || (hasText && ocrPages >= maxOcrPages)) {
             pages.add((words: words, ocr: false));
             if (i < 2) firstText.writeln(raw!.fullText);
             continue;
@@ -80,6 +80,12 @@ class PdfiumStatementReader implements StatementPdfReader {
           ocrPages++;
           recognizer ??= TextRecognizer(script: TextRecognitionScript.latin);
           final ocrWords = await _ocrPage(page, recognizer);
+          if (hasText && !looksReadable(ocrWords)) {
+            // Terms and conditions, a cover page: nothing more in the picture.
+            pages.add((words: words, ocr: false));
+            if (i < 2) firstText.writeln(raw!.fullText);
+            continue;
+          }
           pages.add((words: ocrWords, ocr: true));
           if (i < 2) firstText.writeln(ocrWords.map((w) => w.text).join(' '));
         }
@@ -133,7 +139,20 @@ class PdfiumStatementReader implements StatementPdfReader {
 /// Splits a page's characters into words: at spaces and line breaks, and
 /// where two characters are visibly apart (table cells often have no space
 /// character between them). [rects] are in PDF points, origin bottom-left.
+///
+/// The rectangles are the ink of each letter, not its line: a "." is tiny and
+/// low, a "-" floats in the middle and a "1" is thin. So letters are compared
+/// with the page's usual letter height, not with each other.
 List<PageWord> wordsFromChars(String text, List<PdfRect> rects, double pageHeight) {
+  // Letters outside the basic plane take two UTF-16 units but one rectangle.
+  final runes = text.runes.toList();
+  final chars = runes.length == rects.length ? [for (final r in runes) String.fromCharCode(r)] : text.split('');
+  final n = chars.length < rects.length ? chars.length : rects.length;
+
+  final letter = RegExp(r'[A-Za-z0-9]');
+  final heights = [for (var i = 0; i < n; i++) if (rects[i].isNotEmpty && letter.hasMatch(chars[i])) rects[i].top - rects[i].bottom]..sort();
+  final typical = heights.isEmpty ? 6.0 : heights[heights.length ~/ 2];
+
   final words = <PageWord>[];
   final buffer = StringBuffer();
   double left = 0, top = 0, right = 0, bottom = 0;
@@ -145,10 +164,10 @@ List<PageWord> wordsFromChars(String text, List<PdfRect> rects, double pageHeigh
     buffer.clear();
   }
 
-  final n = text.length < rects.length ? text.length : rects.length;
   for (var i = 0; i < n; i++) {
-    final ch = text[i];
-    if (ch.trim().isEmpty) {
+    // PDFium marks a dash at the end of a line with this character.
+    final ch = chars[i] == '\u0002' ? '-' : chars[i];
+    if (ch.trim().isEmpty || ch == '\u0000' || ch == '￾') {
       flush();
       continue;
     }
@@ -158,9 +177,11 @@ List<PageWord> wordsFromChars(String text, List<PdfRect> rects, double pageHeigh
       continue;
     }
     if (buffer.isNotEmpty) {
-      final h = (top - bottom) > (r.top - r.bottom) ? (top - bottom) : (r.top - r.bottom);
-      final apart = r.left - right > h * 0.3 || (r.top - top).abs() > h * 0.6 || r.right < left;
-      if (apart) flush();
+      // Letters of a word are about this big; headings can be bigger.
+      final h = (top - bottom) > typical * 0.8 ? top - bottom : typical * 0.8;
+      final slack = h * 0.25;
+      final sameLine = r.bottom <= top + slack && r.top >= bottom - slack;
+      if (!sameLine || r.left - right > h * 0.6 || r.left < left - slack) flush();
     }
     if (buffer.isEmpty) {
       (left, top, right, bottom) = (r.left, r.top, r.right, r.bottom);
@@ -174,4 +195,24 @@ List<PageWord> wordsFromChars(String text, List<PdfRect> rects, double pageHeigh
   }
   flush();
   return words;
+}
+
+/// Turns the letter rectangles of a sideways page the way the page is shown.
+/// [width] and [height] are the page's size as shown.
+List<PdfRect> uprightRects(List<PdfRect> rects, PdfPageRotation rotation, double width, double height) => switch (rotation) {
+      PdfPageRotation.none => rects,
+      PdfPageRotation.clockwise90 => [for (final r in rects) PdfRect(r.bottom, height - r.left, r.top, height - r.right)],
+      PdfPageRotation.clockwise180 => [for (final r in rects) PdfRect(width - r.right, height - r.bottom, width - r.left, height - r.top)],
+      PdfPageRotation.clockwise270 => [for (final r in rects) PdfRect(width - r.top, r.right, width - r.bottom, r.left)],
+    };
+
+/// Whether typed text can be a statement page. False when the letters come
+/// out as symbols (the PDF hides its alphabet) or there are no dates or
+/// amounts: then the page is worth reading as a picture.
+bool looksReadable(List<PageWord> words) {
+  final text = words.map((w) => w.text).join(' ');
+  if (text.length < 40) return false;
+  final odd = text.runes.where((c) => c < 0x20 || (c >= 0xE000 && c <= 0xF8FF) || c == 0xFFFD).length;
+  if (odd * 5 > text.length) return false;
+  return RegExp(r'\d[.,]\d{2}\b').hasMatch(text) && RegExp(r'\d[-/ .]\w{2,3}[-/ .]\d|[A-Za-z]{3} \d{1,2},? \d{4}').hasMatch(text);
 }

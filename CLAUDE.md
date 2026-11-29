@@ -110,6 +110,7 @@ All work is on the **`local-first`** branch (pushed to origin). `main` still has
 | 1944b09 | fix | "Read older SMS" brings back payments deleted from Money / ignored by hand (`ingest(restore: true)`); SMS card says what a read found |
 | 644aa61 | — | Compare months (category → subcategory → payees), 7 more insight rules, Wealth overview (net worth chart, cushion, debt ratios, best/worst holdings, accounts) |
 | a386301 | — | Phone-test feedback: inbox Ignore all / choose several / 2-second Undo; passive income from holdings (asset-linked INCOME schedules, auto-add payouts); goal kinds for purchases + monthly saving tracker (schema v7: `goals.goal_kind`, Big purchases category); Money subcategory drill-down; net worth time frames; calculator charts |
+| (this commit) | fix | **PDF statement import rebuilt** (`statement_words.dart`, `layout_parser.dart`): PDFium reports each letter's ink, so `.`, `-` and `1` were splitting dates and amounts. Table is now found from value positions + running balance, not headings; tests make real PDFs (`test/import/pdf_statement_test.dart`) |
 
 Run `git log --stat` for the details. The commit messages describe each feature.
 
