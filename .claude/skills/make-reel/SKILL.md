@@ -29,7 +29,7 @@ NN-short-name/
    - The voice must be 15 dB or more above the music. Fix any "longer than its space" warning.
    - If it says "using the smaller listener", memory was low and the Tamil scores cannot be trusted: run it again.
 4. **Pictures**: `node engine/render.js NN-short-name tamil frames 0.5,2,4,...` then look at `work/tamil/sheet.png`. Do the same for `english`. Check every scene for overlaps, cut-off text and wrong sums, that no Tamil words are left in the English one, and that nothing important is above y=180 or below y=1600 (Instagram covers those).
-5. **Final**: `bash engine/make.sh NN-short-name NN <cover second>` makes both languages (a few minutes, run in the background). Check the length, 1080x1920 size, sound (about -14 LUFS) and `work/<language>/final.png`.
+5. **Final**: `bash engine/make.sh NN-short-name NN <cover second>` makes both languages (a few minutes, run in the background). Check the length, 1080x1920 size, sound (about -14 LUFS; `make.sh` evens it out) and `work/<language>/final.png`.
 6. **Captions**: write `tamil/caption.txt` (Tanglish, with the voice credit line) and `english/caption.txt` (English, no credit needed). Each has a hook question, "tag a friend", a follow line and 5 to 8 hashtags.
 7. **Update the status table** in `marketing/CLAUDE.md`.
 8. **Tell the user** which two MP4s to open, and that Claude cannot hear them, so they should listen before posting.
@@ -49,7 +49,7 @@ Plain canvas code at 1080x1920. Define `render(t)`; optional `window.overlay=t=>
 - Maths: `p(t,a,b)` 0 to 1 between two times, `ease`, `inout`, `back` (bouncy), `lerp`, `rnd`.
 - Scene: `rays(colour,colour,t)`, `floor(colour,y)`, `shadow`, `calendar`, `pill(balance,x,y)`, `badge`, `bill`, `notebook`, `bulb`, `magnifier`, `note`, `coin`, `PROPS.house/biryani/bag/cab/popcorn`.
 - Friends: `person('sekar'|'priya'|'elango'|'siva'|'thatha', x,y,size,{...})` takes the same options as `hero`, plus `hold:false` and Sekar's `shades:'head'`. Looks are in `marketing/characters/`; change them there, then run `node engine/characters.js`.
-- End of every video from EP 2: `logo(x,y,r,k,turn)` and `endTitle(t,t0,y)`; copy `sceneEnd` from `00-meet-money-mani/scenes.js`. Also in `kit2.js`: `wallet`, `moth`, `bubble`.
+- End of every video: `endScreen(t,t0)`, with 3 seconds or more left. Also in `kit2.js`: `logo`, `endTitle`, `wallet`, `moth`, `bubble`.
 - `hero(x,y,size,{rich,outfit,notes,empty,eyes,brow,look,armL,armR,bendL,bendR,step,r,sx,sy,crown,glasses,chain,sweat,tear,sad,mess,stubble,pale,...talk(t)})`. Feet are at y, about 720 tall at size 1 (0.95 fits under the balance with a crown). What each option does is at the top of `engine/hero.js`. `talk(t)` moves the mouth with the voice.
 - Put new reusable props in `engine/kit.js` and other people in `engine/hero.js`, not in the video.
 - Captions take y 250 to 600, so keep pictures below that. Draw icons yourself (no emoji, no brand logos).
