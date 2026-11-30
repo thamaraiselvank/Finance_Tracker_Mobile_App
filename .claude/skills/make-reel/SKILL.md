@@ -20,7 +20,7 @@ NN-short-name/
 ```
 
 ## Steps
-1. **Read `marketing/CLAUDE.md`**: rules, the list of videos, what is pending. Pick the video the user asked for, or the first PENDING one.
+1. **Read `marketing/CLAUDE.md`**: rules, the list of videos, what is pending. Pick the video the user asked for, or the first PENDING one. Then read its story in `marketing/SEASON-1.md` and the `profile.md` of everyone in it. Nobody may appear before their first episode.
 2. **Make the folder** with `script.json` and `scenes.js` (copy the shape of `01-salary-enga-pochu/`).
 3. **Sound first**, because the pictures follow its timing. Run in the background: it can take more than 10 minutes.
    `PYTHONUTF8=1 tools/py/Scripts/python engine/sound.py NN-short-name tamil` and again with `english`
@@ -48,9 +48,14 @@ Plain canvas code at 1080x1920. Define `render(t)`; optional `window.overlay=t=>
 - **Words inside the pictures**: `say('Tamil words','English words')`. The end badge uses `HERO`.
 - Maths: `p(t,a,b)` 0 to 1 between two times, `ease`, `inout`, `back` (bouncy), `lerp`, `rnd`.
 - Scene: `rays(colour,colour,t)`, `floor(colour,y)`, `shadow`, `calendar`, `pill(balance,x,y)`, `badge`, `bill`, `notebook`, `bulb`, `magnifier`, `note`, `coin`, `PROPS.house/biryani/bag/cab/popcorn`.
+- Friends: `person('sekar'|'priya'|'elango'|'siva'|'thatha', x,y,size,{...})` takes the same options as `hero`, plus `hold:false` and Sekar's `shades:'head'`. Looks are in `marketing/characters/`; change them there, then run `node engine/characters.js`.
+- End of every video from EP 2: `logo(x,y,r,k,turn)` and `endTitle(t,t0,y)`; copy `sceneEnd` from `00-meet-money-mani/scenes.js`. Also in `kit2.js`: `wallet`, `moth`, `bubble`.
 - `hero(x,y,size,{rich,outfit,notes,empty,eyes,brow,look,armL,armR,bendL,bendR,step,r,sx,sy,crown,glasses,chain,sweat,tear,sad,mess,stubble,pale,...talk(t)})`. Feet are at y, about 720 tall at size 1 (0.95 fits under the balance with a crown). What each option does is at the top of `engine/hero.js`. `talk(t)` moves the mouth with the voice.
 - Put new reusable props in `engine/kit.js` and other people in `engine/hero.js`, not in the video.
 - Captions take y 250 to 600, so keep pictures below that. Draw icons yourself (no emoji, no brand logos).
+
+## More than one person talking (EP 2 onwards)
+Not built yet: `sound.py` uses one voice per video and `talk(t)` moves every mouth. Before EP 2, give each line a `who`, a `voices` list per person, and `talk(t,who)`; keep EP 0 and 1 working. Choose new voices with `engine/voice_test.py`, write them in the person's `profile.md`, and let the user listen first.
 
 ## App videos only (12 onwards)
 Copy `engine/app_capture_test.dart.txt` to `mobile/test/promo_capture_test.dart`, change the made-up data, run
@@ -67,4 +72,4 @@ K=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
 for f in kokoro-v1.0.int8.onnx voices-v1.0.bin; do curl -fL -o voices/$f $K/$f; done
 ```
 Google Chrome must be installed. If `marketing/engine` itself is lost, it must be rebuilt: it is not in git.
-Long shell commands get cut off here, so write files with the Write tool. Do not add `rm` to long commands: move old files to `marketing/old/`.
+Long shell commands get cut off here (and heredocs then fail), so write files with the Write tool. Do not add `rm` to long commands: move old files to `marketing/old/`.
