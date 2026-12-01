@@ -57,7 +57,7 @@ Plain canvas code at 1080x1920. Define `render(t)`; optional `window.overlay=t=>
 ## More than one person talking (EP 2 onwards)
 In `script.json` use `voices` instead of `voice`: `{"mani": {"tamil": {...}, "english": {...}}, "sekar": {...}}`, and give each line a `who` (mani if left out). In scenes use `talk(t,'sekar')` so only that person's mouth moves. The strong caption words take the speaker's colour (`CAPCOL` in `kit.js`; add new people there). Copy `02-just-20-dhaane/`.
 Voices are chosen when a person first appears: `engine/voice_test_tamil.py <out> <pitch> <slow> <speakers...>` (change its lines `L` to that person's; 15 minutes or more for all) and `engine/voice_test.py` for English. Use a clear one that is far from the others in pitch, write it in `profile.md`, and leave samples in `characters/NN-name/voices/` for the user.
-Speech recognition mishears very short openings ("Vaa da, tea", "Snacks!"), so start a line with a whole phrase ("Tea kudikkalaam!", "Samosa!").
+Speech recognition mishears very short openings ("Vaa da, tea", "Snacks!"), and cannot say some English words in Tamil ("Budget", "friend", "recharge"): test a doubtful word first. Start a line with a whole phrase ("Tea kudikkalaam!", "Samosa!").
 **A new friend** always gets the 3-second `friendIntro(t,who)` at the start of their first video (Mani: "Ivan en nanban, ...!"), and Mani says their name again later; a friend coming back gets `nameTag(t,t0,who,x,y)`. Rules: "How to introduce a friend" in `marketing/CLAUDE.md`. Look at the intro closely (pose, hands, band) the first time each person uses it.
 Never switch the whole background light and dark many times a second.
 
