@@ -154,6 +154,8 @@ class DashboardScreenState extends State<DashboardScreen> {
             pro: context.watch<ProStatus?>()?.isPro ?? true,
             hasGoals: toInt(d.goals['active_goals']) > 0,
             hasWealth: ((d.wealth['asset_classes'] as List?) ?? const []).isNotEmpty,
+            hourly: hourlyPayOf(context),
+            hoursPerWeek: context.watch<UiPrefs?>()?.workHours ?? 48,
           );
 
           final body = <Widget>[

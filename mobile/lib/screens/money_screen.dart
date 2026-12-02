@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/pro.dart';
+import '../core/ui_prefs.dart';
+import '../core/wrapped.dart';
 import '../widgets/common.dart';
 import '../widgets/top_actions.dart';
 import 'budgets_tab.dart';
@@ -247,6 +249,7 @@ class _TransactionFormState extends State<TransactionForm> {
           ),
         ),
         AmountField(controller: _amount, label: 'Amount', prefix: money.symbol),
+        if (_type == 'EXPENSE') _WorkHoursHint(amount: _amount),
         TextInput(controller: _description, label: 'Description', required: true),
         DropdownInput<String>(
           label: 'Account',
@@ -476,6 +479,37 @@ class _AccountFormState extends State<AccountForm> {
           ),
         ],
       ]),
+    );
+  }
+}
+
+/// "About 3 hours of your work" under the amount, when income is known.
+class _WorkHoursHint extends StatelessWidget {
+  const _WorkHoursHint({required this.amount});
+  final TextEditingController amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final hourly = hourlyPayOf(context);
+    if (hourly == null) return const SizedBox.shrink();
+    final hours = context.watch<UiPrefs?>()?.workHours ?? 48;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: amount,
+      builder: (context, v, _) {
+        final value = toDouble(v.text.replaceAll(',', ''));
+        if (value <= 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12, left: 4),
+          child: Row(children: [
+            Icon(Icons.schedule, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('About ${workTime(value, hourly, hoursPerWeek: hours)} of your work',
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ),
+          ]),
+        );
+      },
     );
   }
 }

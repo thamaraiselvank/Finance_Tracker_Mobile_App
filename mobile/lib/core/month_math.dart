@@ -92,6 +92,13 @@ class MonthStory {
       payees[who] = ((p?.$1 ?? 0) + 1, (p?.$2 ?? 0) + toDouble(t['amount']));
     }
     categories = [for (final e in cats.entries) (id: e.value.$1, name: e.key, amount: e.value.$2)]..sort((a, b) => b.amount.compareTo(a.amount));
+    payments = expenses.length;
+    final small = expenses.where((t) => toDouble(t['amount']) < smallPayment).toList();
+    smallPayments = small.length;
+    smallTotal = small.fold(0, (s, t) => s + toDouble(t['amount']));
+    weekendSpent = expenses.where((t) => (toDate(t['date'])?.weekday ?? 1) >= DateTime.saturday).fold(0, (s, t) => s + toDouble(t['amount']));
+    final big = [...expenses]..sort((a, b) => toDouble(b['amount']).compareTo(toDouble(a['amount'])));
+    biggest = big.isEmpty ? null : (name: (big.first['merchant'] ?? big.first['description'])?.toString().trim() ?? 'One payment', amount: toDouble(big.first['amount']));
     final often = payees.entries.where((e) => e.value.$1 >= 3).toList()..sort((a, b) => b.value.$1.compareTo(a.value.$1));
     favourite = often.isEmpty ? null : (name: often.first.key, times: often.first.value.$1, amount: often.first.value.$2);
   }
@@ -103,6 +110,19 @@ class MonthStory {
 
   /// Paid most often (three times or more).
   late final ({String name, int times, double amount})? favourite;
+
+  /// A payment below this counts as small (a tea, a snack, a quick top-up).
+  static const smallPayment = 200.0;
+
+  /// Number of expenses, and how many (and how much) were small.
+  late final int payments, smallPayments;
+  late final double smallTotal;
+
+  /// Spent on Saturdays and Sundays.
+  late final double weekendSpent;
+
+  /// The single biggest payment.
+  late final ({String name, double amount})? biggest;
 
   double get saved => income - spent;
   bool get hasData => spent > 0 || income > 0;

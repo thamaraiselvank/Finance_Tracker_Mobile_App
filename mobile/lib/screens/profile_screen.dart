@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/app_lock.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
+import '../core/ui_prefs.dart';
 import '../widgets/common.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name, _income, _expense, _emergency, _age, _retireAge, _dependents, _savingsRate;
+  late final TextEditingController _name, _income, _expense, _emergency, _age, _retireAge, _dependents, _savingsRate, _workHours;
   late String _currency;
   bool _busy = false;
 
@@ -33,11 +34,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _dependents = TextEditingController(text: '${toInt(u['dependents_count'])}');
     _savingsRate = TextEditingController(text: amt(u['target_savings_rate']));
     _currency = u['currency']?.toString() ?? 'INR';
+    _workHours = TextEditingController(text: (context.read<UiPrefs?>()?.workHours ?? 48).round().toString());
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _income, _expense, _emergency, _age, _retireAge, _dependents, _savingsRate]) {
+    for (final c in [_name, _income, _expense, _emergency, _age, _retireAge, _dependents, _savingsRate, _workHours]) {
       c.dispose();
     }
     super.dispose();
@@ -58,6 +60,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'dependents_count': toInt(_dependents.text),
         'target_savings_rate': toDouble(_savingsRate.text, 30),
       });
+      final hours = toDouble(_workHours.text);
+      if (hours > 0 && mounted) await context.read<UiPrefs?>()?.setWorkHours(hours.clamp(1, 120).toDouble());
       if (mounted) context.showSnack('Profile saved');
     } catch (e) {
       if (mounted) context.showSnack(e.toString(), error: true);
@@ -103,6 +107,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           AmountField(controller: _expense, label: 'Monthly expenses', prefix: symbol, allowZero: true),
           AmountField(controller: _emergency, label: 'Emergency fund', prefix: symbol, allowZero: true),
           AmountField(controller: _savingsRate, label: 'Target savings rate', suffix: '%', allowZero: true),
+          if (context.watch<UiPrefs?>() != null) ...[
+            AmountField(controller: _workHours, label: 'Hours you work in a week', suffix: 'hrs'),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text('Used to show prices as hours of work, like "this costs 3 hours of your time".', style: TextStyle(fontSize: 13)),
+            ),
+          ],
           SaveButton(busy: _busy, onPressed: _save, label: 'Save profile'),
           if (!state.isLocal) ...[
             const SizedBox(height: 12),

@@ -2,9 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import 'app_state.dart';
 import 'format.dart';
 import 'month_math.dart';
+import 'wrapped.dart';
 
 /// Small choices that belong to this phone: the monthly spending limit and
 /// the challenge picked in the month story.
@@ -26,9 +29,21 @@ class UiPrefs extends ChangeNotifier {
   /// Days in a row the app was opened.
   int streak = 1;
 
+  /// Hours the user works in a week, for "hours of work" prices.
+  double workHours = 48;
+  static const _workKey = 'finverse_work_hours';
+
+  Future<void> setWorkHours(double value) async {
+    workHours = value;
+    notifyListeners();
+    await _storage.write(key: _workKey, value: value.toString());
+  }
+
   Future<void> init() async {
     try {
       spendLimit = double.tryParse(await _storage.read(key: _limitKey) ?? '');
+      final hours = double.tryParse(await _storage.read(key: _workKey) ?? '');
+      if (hours != null && hours > 0) workHours = hours;
       final saved = await _storage.read(key: _challengeKey);
       final stories = await _storage.read(key: _seenKey);
       if (stories != null) seen = {...(jsonDecode(stories) as List).cast<String>()};
@@ -72,3 +87,10 @@ class UiPrefs extends ChangeNotifier {
     }
   }
 }
+
+/// Pay for one hour of work, from the profile's income and the hours
+/// setting. Null when income is not known. Call from build methods.
+double? hourlyPayOf(BuildContext context) => hourlyPay(
+      monthlyIncome: toDouble(context.watch<AppState>().user?['monthly_income']),
+      hoursPerWeek: context.watch<UiPrefs?>()?.workHours ?? 48,
+    );

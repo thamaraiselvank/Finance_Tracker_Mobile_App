@@ -1,8 +1,13 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +16,7 @@ import '../core/format.dart';
 import '../core/month_math.dart';
 import '../core/theme.dart';
 import '../core/ui_prefs.dart';
+import '../core/wrapped.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
 import '../widgets/pieces.dart';
@@ -50,6 +56,8 @@ List<Story> buildStories({
   required bool pro,
   required bool hasGoals,
   required bool hasWealth,
+  double? hourly,
+  double hoursPerWeek = 48,
 }) {
   final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
   final lastMonth = DateTime(now.year, now.month - 1);
@@ -76,10 +84,10 @@ List<Story> buildStories({
       Story(
         id: 'month-${lastMonth.year}-${lastMonth.month}',
         label: DateFormat('MMMM').format(lastMonth),
-        title: 'Your ${DateFormat('MMMM').format(lastMonth)}',
+        title: 'Your ${DateFormat('MMMM').format(lastMonth)}, wrapped',
         icon: Icons.auto_stories_outlined,
         color: Look.blue,
-        load: (s) => _month(s, lastMonth, now),
+        load: (s) => _month(s, lastMonth, now, hourly: hourly, hoursPerWeek: hoursPerWeek),
       ),
     if (hasWealth && pro)
       Story(
@@ -273,16 +281,17 @@ Future<List<StoryPage>> _week(Services s, DateTime monday) async {
   ];
 }
 
-Future<List<StoryPage>> _month(Services s, DateTime month, DateTime now) async {
+Future<List<StoryPage>> _month(Services s, DateTime month, DateTime now, {double? hourly, double hoursPerWeek = 48}) async {
   final r = await Future.wait([
     s.transactions.list(start: month, end: DateTime(month.year, month.month + 1, 0), limit: 10000),
     s.transactions.list(start: DateTime(month.year, month.month - 1), end: DateTime(month.year, month.month, 0), type: 'EXPENSE', limit: 10000),
   ]);
-  return monthPages(MonthStory(month: month, transactions: r[0], before: r[1]), now);
+  return monthPages(MonthStory(month: month, transactions: r[0], before: r[1]), now, hourly: hourly, hoursPerWeek: hoursPerWeek);
 }
 
-/// The pages of a month's story.
-List<StoryPage> monthPages(MonthStory story, DateTime now) {
+/// The pages of a month's story ("wrapped"). [hourly] is pay for an hour of
+/// work, when known; it adds the "hours of work" page.
+List<StoryPage> monthPages(MonthStory story, DateTime now, {double? hourly, double hoursPerWeek = 48}) {
   final income = story.income, saved = story.saved, diff = story.spent - story.spentBefore;
   final favourite = story.favourite;
   return [
@@ -339,8 +348,189 @@ List<StoryPage> monthPages(MonthStory story, DateTime now) {
         ),
       ]);
     }),
+    if (hourly != null && story.spent > 0) _hoursPage(story, hourly, hoursPerWeek),
+    if (story.spent > 0) _roastPage(story),
+    if (story.spent > 0) _personalityPage(personalityOf(story)),
+    if (story.spent > 0) StoryPage(Look.light.hero, Colors.white, (c) => _SharePage(story: story), wait: true),
     StoryPage(Look.coral, Look.onCoral, (c) => _ChallengePage(story: story, now: now), wait: true),
   ];
+}
+
+/// What the month cost in hours of work.
+StoryPage _hoursPage(MonthStory story, double hourly, double hoursPerWeek) {
+  final hours = story.spent / hourly;
+  final big = story.biggest;
+  return StoryPage(_purple, Colors.white, (c) => _col([
+        const Text('Your month in hours of work', style: _lead),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: CountUp(value: hours, text: (v) => '${v.round()} hrs', style: figure(78, color: Look.sun)),
+        ),
+        const SizedBox(height: 16),
+        Text('That is what your spending cost, at about ${_m(c, hourly)} for each hour you work.', style: _body),
+        if (big != null) ...[
+          const SizedBox(height: 16),
+          Text('${big.name} alone took ${workTime(big.amount, hourly, hoursPerWeek: hoursPerWeek)} of work.', style: _body),
+        ],
+        const SizedBox(height: 16),
+        Text('Change your work hours in Profile.', style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: 0.75))),
+      ]));
+}
+
+/// A few playful lines about the month.
+StoryPage _roastPage(MonthStory story) => StoryPage(_rust, Colors.white, (c) {
+      final lines = roastLines(story, (v) => _m(c, v));
+      return _col([
+        const Row(children: [
+          Icon(Icons.local_fire_department, color: Look.sun, size: 34),
+          SizedBox(width: 8),
+          Text('Roast time', style: _lead),
+        ]),
+        const SizedBox(height: 20),
+        for (final (i, line) in lines.indexed)
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: reduceMotion(c) ? 1 : 0, end: 1),
+            duration: Duration(milliseconds: 400 + i * 700),
+            curve: Curves.easeOut,
+            builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child)),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(22)),
+              child: Text(line, style: const TextStyle(fontSize: 18, height: 1.35, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        const SizedBox(height: 6),
+        Text('All in good fun. Only you can see this.', style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: 0.75))),
+      ]);
+    });
+
+/// The month's money personality.
+StoryPage _personalityPage(MoneyPersonality p) => StoryPage(p.color, Colors.white, (c) => _col([
+      const Text('Your money personality this month', style: _lead),
+      const SizedBox(height: 26),
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: reduceMotion(c) ? 1 : 0.4, end: 1),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.elasticOut,
+        builder: (_, t, child) => Transform.scale(scale: t, alignment: Alignment.centerLeft, child: child),
+        child: CircleAvatar(radius: 44, backgroundColor: Look.sun, child: Icon(p.icon, size: 46, color: Look.onSun)),
+      ),
+      const SizedBox(height: 20),
+      Text(p.name, style: figure(46, color: Colors.white)),
+      const SizedBox(height: 10),
+      Text(p.tagline, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, height: 1.3)),
+      const SizedBox(height: 16),
+      Text(p.reason, style: _body),
+    ]));
+
+/// The card people can share: a personality and a few numbers, but no
+/// amounts, so nothing private ends up on someone else's phone.
+class WrappedCard extends StatelessWidget {
+  const WrappedCard({super.key, required this.story});
+  final MonthStory story;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = personalityOf(story);
+    final top = story.categories.firstOrNull;
+    final quiet = story.noSpendDays.length;
+    final stats = <(String, String)>[
+      if (story.income > 0 && story.saved >= 0) ('${(story.saved / story.income * 100).round()}%', 'of income kept'),
+      if (top != null && story.spent > 0) ('${(top.amount / story.spent * 100).round()}%', 'went on ${top.name}'),
+      ('$quiet', quiet == 1 ? 'day with nothing spent' : 'days with nothing spent'),
+      if (story.income <= 0) ('${story.payments}', story.payments == 1 ? 'payment' : 'payments'),
+    ].take(3).toList();
+    // A picture to share: the same size for everyone, whatever the phone's text size.
+    return MediaQuery.withNoTextScaling(
+      child: AspectRatio(
+        aspectRatio: 4 / 5,
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(color: p.color, borderRadius: BorderRadius.circular(28)),
+          child: DefaultTextStyle(
+            style: const TextStyle(color: Colors.white, fontFamily: bodyFont),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('MY ${DateFormat('MMMM').format(story.month).toUpperCase()}, WRAPPED', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
+              const Spacer(),
+              Row(children: [
+                CircleAvatar(radius: 26, backgroundColor: Look.sun, child: Icon(p.icon, size: 28, color: Look.onSun)),
+                const SizedBox(width: 14),
+                Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(p.name, style: figure(30, color: Colors.white)))),
+              ]),
+              const SizedBox(height: 8),
+              Text(p.tagline, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              for (final (value, label) in stats)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                    SizedBox(width: 78, child: Text(value, style: figure(26, color: Look.sun))),
+                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15))),
+                  ]),
+                ),
+              const Spacer(),
+              Text('Finverse · my money data stays on my phone', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.8))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SharePage extends StatefulWidget {
+  const _SharePage({required this.story});
+  final MonthStory story;
+
+  @override
+  State<_SharePage> createState() => _SharePageState();
+}
+
+class _SharePageState extends State<_SharePage> {
+  final _card = GlobalKey();
+  bool _busy = false;
+
+  Future<void> _share() async {
+    setState(() => _busy = true);
+    try {
+      final box = _card.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await box.toImage(pixelRatio: 3);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      final file = File('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}finverse-wrapped.png');
+      await file.writeAsBytes(data!.buffer.asUint8List());
+      final name = personalityOf(widget.story).name;
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'image/png')], text: 'My money personality this month: $name. Made with Finverse.'));
+    } catch (_) {
+      if (mounted) context.showSnack('Could not make the picture. Please try again.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _col([
+        const Text('Show it off', style: _lead),
+        const SizedBox(height: 4),
+        const Text('No amounts on the card, just your vibe.', style: TextStyle(fontSize: 15)),
+        const SizedBox(height: 16),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: RepaintBoundary(key: _card, child: WrappedCard(story: widget.story)),
+        ),
+        const SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: Look.sun, foregroundColor: Look.onSun, padding: const EdgeInsets.symmetric(vertical: 16)),
+            onPressed: _busy ? null : _share,
+            icon: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Look.onSun)) : const Icon(Icons.ios_share),
+            label: const Text('Share my Wrapped', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ]);
 }
 
 class _ChallengePage extends StatelessWidget {
