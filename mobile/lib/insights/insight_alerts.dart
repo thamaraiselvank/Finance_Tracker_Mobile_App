@@ -157,7 +157,7 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
           body: r['body'] as String,
           notificationDetails: _details(channel, r['body'] as String),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: r['kind'] == 'bill' ? 'bills' : null,
+          payload: switch (r['kind']) { 'bill' => 'bills', 'jail' => 'jail', _ => null },
         );
         if (++scheduled == _maxReminders) break;
       }

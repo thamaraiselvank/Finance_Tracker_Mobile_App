@@ -15,7 +15,7 @@ import '../capture/rules.dart';
 ///  * Booleans are INTEGER 0/1.
 ///  * There is no users table or user_id column: the phone has one owner.
 ///    The single `profile` row replaces `users`.
-const List<String> migrations = [_v1, _v2, _v3, _v4, _v5, _v6, _v7];
+const List<String> migrations = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8];
 
 void migrate(Database db) {
   final current = db.select('PRAGMA user_version').first.values.first as int;
@@ -364,6 +364,23 @@ INSERT OR IGNORE INTO subcategories (id, category_id, name, created_at) VALUES
   ('00000000-0000-0000-0001-000000000104', '00000000-0000-0000-0000-000000000022', 'Furniture & appliances', '2026-11-27T00:00:00.000Z'),
   ('00000000-0000-0000-0001-000000000105', '00000000-0000-0000-0000-000000000022', 'Gold & jewellery', '2026-11-27T00:00:00.000Z'),
   ('00000000-0000-0000-0001-000000000106', '00000000-0000-0000-0000-000000000022', 'House / land', '2026-11-27T00:00:00.000Z');
+''';
+
+/// v8: Impulse Jail. Things the user wants to buy wait here for a day or
+/// more; letting one go counts as money kept.
+const _v8 = '''
+CREATE TABLE impulse_items (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  note TEXT,
+  hours INTEGER NOT NULL CHECK (hours > 0),
+  jailed_at TEXT NOT NULL,
+  release_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'JAILED' CHECK (status IN ('JAILED', 'BOUGHT', 'LET_GO')),
+  decided_at TEXT
+);
+CREATE INDEX idx_impulse_status ON impulse_items (status, release_at);
 ''';
 
 /// Fills the v5 match columns for payments captured before v5.

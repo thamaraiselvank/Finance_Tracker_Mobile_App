@@ -1331,6 +1331,11 @@ class InsightEngine {
           '${r['policy_name']} renews in 7 days', 'Renewal on ${_day(date)}. Renew in time to stay covered.');
     }
 
+    for (final r in _db.query("SELECT id, name, release_at FROM impulse_items WHERE status = 'JAILED'")) {
+      add('jail:${r['id']}', 'jail', DateTime.parse(r['release_at'] as String).toLocal(), 'Time’s up for ${r['name']}',
+          'Still want it? Decide now, or let it go and keep the money.');
+    }
+
     final nextMonth = DateTime(today.year, today.month + 1);
     add('summary:${_ym(today)}', 'summary', at(nextMonth, 9), '${_monthName(today)} summary is ready',
         'See what came in, what went out and what you saved.');

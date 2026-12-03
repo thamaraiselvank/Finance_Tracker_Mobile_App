@@ -19,6 +19,7 @@ import 'home_sections.dart';
 import 'trends_screen.dart';
 import 'heatmap_screen.dart';
 import 'home_hero.dart';
+import 'impulse_jail_screen.dart';
 import 'story_screen.dart';
 import 'insurance_screen.dart';
 import 'schedules_screen.dart';
@@ -39,7 +40,11 @@ class DashboardData {
 
   /// Last month's transactions (is there a story to tell?).
   final List<Map<String, dynamic>> lastMonth;
-  DashboardData(this.wealth, this.cashflow, this.goals, this.debts, this.insurance, this.monthTransactions, this.occurrences, this.health, this.insights, this.trends, this.lastMonth);
+
+  /// Impulse Jail totals (phone-only version; null in the cloud version).
+  final Map<String, dynamic>? impulse;
+  DashboardData(this.wealth, this.cashflow, this.goals, this.debts, this.insurance, this.monthTransactions, this.occurrences, this.health, this.insights, this.trends, this.lastMonth,
+      {this.impulse});
 }
 
 class DashboardScreen extends StatefulWidget {
@@ -98,9 +103,11 @@ class DashboardScreenState extends State<DashboardScreen> {
       if (s.insights != null) safeList(s.insights!.list()),
       if (s.insights != null) safe(s.insights!.trends()),
     ]);
+    final impulse = s.impulse == null ? null : await safe(s.impulse!.summary());
     return DashboardData(results[0], results[1], results[2], results[3], results[4], results[5], results[6], results[7],
         results.length > 9 ? results[9] as List<Map<String, dynamic>> : const [], results.length > 10 ? results[10] as Map<String, dynamic> : const {},
-        results[8] as List<Map<String, dynamic>>);
+        results[8] as List<Map<String, dynamic>>,
+        impulse: impulse);
   }
 
   /// Overdue (this month) and not-yet-done items in the next 7 days.
@@ -176,6 +183,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             if (bill != null) ...[const SizedBox(height: 12), _BillTicket(bill: bill, onPaid: reload)],
             const SectionHeader('Spending calendar'),
             SpendCalendarCard(expenses: d.monthTransactions, now: now, onReturn: reload),
+            if (d.impulse != null) ...[const SizedBox(height: 12), JailCard(summary: d.impulse!, onReturn: reload)],
             const SizedBox(height: 12),
             Pressable(onTap: () => widget.onNavigate(2), child: _NetWorthCard(wealth: d.wealth, trends: d.trends)),
             SectionHeader('This month', trailing: d.trends.isEmpty ? null : TextButton(onPressed: openTrends, child: const Text('Compare'))),

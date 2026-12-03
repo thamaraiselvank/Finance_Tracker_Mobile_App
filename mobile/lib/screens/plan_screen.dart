@@ -13,7 +13,9 @@ import 'assessment_screen.dart';
 import 'calculators_screen.dart';
 import 'debts_screen.dart';
 import 'essentials_screen.dart';
+import 'heatmap_screen.dart';
 import 'home_sections.dart';
+import 'impulse_jail_screen.dart';
 import 'insurance_screen.dart';
 import 'learn_screen.dart';
 import 'schedules_screen.dart';
@@ -122,6 +124,8 @@ class PlanScreenState extends State<PlanScreen> {
               ],
               const SectionHeader('Tools'),
               for (final (icon, title, note, page, pro) in <(IconData, String, String, Widget, ProFeature?)>[
+                if (context.services.impulse != null) (Icons.lock_clock_outlined, 'Impulse Jail', 'Wait before you buy, keep what you let go', const ImpulseJailScreen(), null),
+                (Icons.calendar_month_outlined, 'Spending calendar', 'Every day coloured by what went out', const HeatmapScreen(), null),
                 (Icons.fact_check_outlined, 'Financial check-up', '15 questions, personalised next steps', const AssessmentScreen(), ProFeature.checkup),
                 (Icons.receipt_outlined, 'Income tax estimate', 'Old vs new regime', const TaxScreen(), ProFeature.tax),
                 (Icons.calculate_outlined, 'Calculators', 'SIP, EMI, FIRE and more', const CalculatorsScreen(), null),

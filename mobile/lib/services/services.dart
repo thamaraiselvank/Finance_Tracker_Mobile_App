@@ -358,6 +358,33 @@ abstract class InsightsService {
   Future<List<String>> markNotified(List<String> keys);
 }
 
+/// Impulse Jail (phone-only version): things the user wants to buy wait a
+/// while before they decide. Letting one go counts as money kept.
+///
+/// An item is `id`, `name`, `amount`, `note`, `hours` (the wait),
+/// `jailed_at`, `release_at` (local time), `status` (JAILED, BOUGHT,
+/// LET_GO), `decided_at`, and `free` (the wait is over).
+abstract class ImpulseService {
+  /// Waiting items first (soonest free first), then decided ones, newest first.
+  Future<List<Json>> list();
+
+  /// `jailed`, `free` (waiting and ready to decide), `let_go`, `bought`,
+  /// `kept` (total of items let go), `kept_this_month`, `best` (largest
+  /// item let go: {name, amount}).
+  Future<Json> summary();
+
+  /// [item]: `name`, `amount`, `hours` (1 to 720), optional `note`.
+  Future<Json> jail(Json item);
+
+  /// Decides an item: [bought] true if the user bought it after all.
+  Future<void> decide(String id, {required bool bought});
+
+  /// Takes back a decision: the item waits again (for the Undo button).
+  Future<void> undo(String id);
+
+  Future<void> delete(String id);
+}
+
 /// Groups of phone notifications the user can switch on and off.
 const notificationKinds = {
   'budget': 'Budget alerts',
@@ -367,6 +394,7 @@ const notificationKinds = {
   'income': 'Usual income not received',
   'summary': 'Monthly summary',
   'checkin': 'Reminder after 3 days away',
+  'jail': 'Impulse Jail: time to decide',
 };
 
 /// All services together, provided once at the top of the app.
@@ -390,6 +418,7 @@ class Services {
     this.capture,
     this.backup,
     this.insights,
+    this.impulse,
   });
 
   final AuthService auth;
@@ -416,4 +445,7 @@ class Services {
 
   /// Smart insights and alerts. Null in the cloud version.
   final InsightsService? insights;
+
+  /// Impulse Jail. Null in the cloud version.
+  final ImpulseService? impulse;
 }

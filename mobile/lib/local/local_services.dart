@@ -17,6 +17,7 @@ import 'health_engine.dart';
 import 'local_backup.dart';
 import 'local_capture.dart';
 import 'local_db.dart';
+import 'local_impulse.dart';
 import 'local_import.dart';
 import 'local_insights.dart';
 import 'local_money.dart';
@@ -55,6 +56,7 @@ Services localServices(LocalDb db, {TaxRules? taxRules, StatementPdfReader pdfRe
       capture: LocalCaptureService(db),
       backup: LocalBackupService(db),
       insights: LocalInsightsService(db),
+      impulse: LocalImpulseService(db),
     );
 
 // ---------------------------------------------------------------------------

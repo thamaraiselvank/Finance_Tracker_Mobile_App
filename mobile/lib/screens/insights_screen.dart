@@ -7,6 +7,7 @@ import '../insights/insight_alerts.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
 import 'goals_screen.dart';
+import 'impulse_jail_screen.dart';
 import 'insurance_screen.dart';
 import 'money_screen.dart';
 import 'schedules_screen.dart';
@@ -21,6 +22,7 @@ Future<void> openInsightTarget(BuildContext context, String? target) {
     'insurance' => const InsuranceScreen(),
     'goals' => const GoalsScreen(),
     'wealth' => const WealthScreen(),
+    'jail' => const ImpulseJailScreen(),
     _ => null,
   };
   return Navigator.push(context, MaterialPageRoute(builder: (_) => screen ?? const InsightsScreen()));

@@ -62,6 +62,9 @@ class FreeLimits {
   /// Payments from SMS, UPI notifications and screenshots added to Money
   /// from the review inbox, per calendar month.
   static const capturedPerMonth = 30;
+
+  /// Things waiting in Impulse Jail at the same time.
+  static const jailed = 3;
 }
 
 /// A locked area: its name and the one line that sells it.
@@ -81,7 +84,7 @@ enum ProFeature {
   exportFormats('Excel & PDF export', 'Spreadsheet and printable reports for any period.'),
   heatmap('Full-year spending calendar', 'Every day of the past year in one picture, your longest no-spend run and your costliest weekday.'),
   autoBackup('Automatic backup', 'Encrypted backup to your Google Drive every day or week.'),
-  unlimited('No limits', 'Unlimited accounts, budgets, bills, categories and automatic payments.');
+  unlimited('No limits', 'Unlimited accounts, budgets, bills, categories, Impulse Jail and automatic payments.');
 
   const ProFeature(this.title, this.pitch);
   final String title;
@@ -199,6 +202,7 @@ class UpgradeScreen extends StatelessWidget {
     '${FreeLimits.capturedPerMonth} automatic payments a month (SMS, UPI, screenshots)',
     'Monthly summary and reports',
     'Spending calendar for the last 3 months',
+    'Impulse Jail, ${FreeLimits.jailed} things at a time',
     'SIP, lumpsum and EMI calculators',
     'App lock, encrypted data, backup & restore',
     'CSV export',
