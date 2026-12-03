@@ -127,7 +127,13 @@ feed (`feed_screen.dart`), Home cards (`home_sections.dart`), days-in-a-row stre
 (`ui_prefs.dart`). Money keeps a pie chart (user's choice). Tests: `test/local/new_ui_test.dart`.
 Custom categories (`categories_screen.dart`, `CategoriesService.create…`): free 5 categories and
 3 own subcategories in each (`FreeLimits`), Pro unlimited; tests `test/local/custom_categories_test.dart`.
-Build Finverse UI with a higher `--build-number` each time (last: 3).
+Habit features (Dec 2026, all rule-based): **spending calendar** (`core/heatmap.dart`,
+`heatmap_screen.dart`, `widgets/heat_grid.dart`; free 3 months, Pro full year), **Impulse Jail**
+(`ImpulseService`, `local_impulse.dart`, schema v8, `impulse_jail_screen.dart`, reminder kind `jail`;
+free 3 at a time), **Badges** (`core/achievements.dart`, `BadgesService`/`local_badges.dart`, levels
+kept in `app_settings`, `achievements_screen.dart`), **Budget HP** (`MonthPace.hp`, `BudgetHp` in
+`home_hero.dart`, switch `UiPrefs.hpLook`). Doors: Home cards and Plan → Tools.
+Build Finverse UI with a higher `--build-number` each time (last: 4).
 Merge only when the user asks.
 
 Run `git log --stat` for the details. The commit messages describe each feature.
