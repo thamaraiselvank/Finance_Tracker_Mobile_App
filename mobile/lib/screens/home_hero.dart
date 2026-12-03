@@ -142,6 +142,10 @@ class _SpendHeroState extends State<SpendHero> {
             ]),
           ),
         ),
+        if (pace.limit != null && (context.watch<UiPrefs?>()?.hpLook ?? false)) ...[
+          const SizedBox(height: 14),
+          BudgetHp(pace: pace, refill: DateTime(now.year, now.month + 1)),
+        ],
         const SizedBox(height: 14),
         ScrubBars(heights: heights, colors: colors, selected: selected, onSelect: (i) => setState(() => _picked = i), semantics: '$dayName, $dayNote'),
         const SizedBox(height: 12),
@@ -152,6 +156,78 @@ class _SpendHeroState extends State<SpendHero> {
             Text(dayName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
             const SizedBox(width: 10),
             Expanded(child: Text(dayNote, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: const TextStyle(color: Colors.white, fontSize: 14))),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+const hpGreen = Color(0xFF5EE08F);
+
+/// The month's limit as a game health bar: spending takes HP away, the
+/// next month fills it up again.
+class BudgetHp extends StatelessWidget {
+  const BudgetHp({super.key, required this.pace, required this.refill, this.segments = 20});
+  final MonthPace pace;
+  final DateTime refill;
+  final int segments;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final look = Look.of(context);
+    final hp = pace.hp ?? 0;
+    final color = hp > 50 ? hpGreen : (hp > 20 ? Look.sun : Look.coral);
+    final day = DateFormat('d MMM').format(refill);
+    final hit = pace.spentToday;
+    final String note = hp == 0
+        ? 'K.O. HP refills on $day'
+        : hp <= 20
+            ? 'Low HP! Go easy until $day'
+            : hit > 0
+                ? '−${state.money.format(hit, hidden: state.hideAmounts)} today'
+                : 'Refills on $day';
+    return Semantics(
+      label: 'Budget HP $hp out of 100. $note',
+      excludeSemantics: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(hp == 0 ? Icons.heart_broken : Icons.favorite, size: 18, color: color),
+          const SizedBox(width: 6),
+          Text('HP', style: TextStyle(color: look.heroMute, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1)),
+          const SizedBox(width: 6),
+          Text('$hp', style: figure(18, color: color)),
+          Text(' / 100', style: TextStyle(color: look.heroMute, fontSize: 13)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(note,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: hp <= 20 ? color : Colors.white, fontSize: 13, fontWeight: hp <= 20 ? FontWeight.w700 : FontWeight.w500)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 1, end: hp / 100),
+          duration: Duration(milliseconds: reduceMotion(context) ? 0 : 900),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, _) => Row(children: [
+            for (var i = 0; i < segments; i++)
+              Expanded(
+                child: Container(
+                  height: 12,
+                  margin: EdgeInsets.only(right: i == segments - 1 ? 0 : 3),
+                  decoration: BoxDecoration(
+                    color: (i + 0.5) / segments <= v ? color : look.heroSoft,
+                    borderRadius: BorderRadius.horizontal(
+                      left: Radius.circular(i == 0 ? 6 : 2),
+                      right: Radius.circular(i == segments - 1 ? 6 : 2),
+                    ),
+                  ),
+                ),
+              ),
           ]),
         ),
       ]),
@@ -232,6 +308,15 @@ class _LimitSheetState extends State<_LimitSheet> {
             ),
           const SizedBox(height: 18),
           AmountField(controller: _limit, label: 'Monthly limit', prefix: state.money.symbol),
+          if (context.watch<UiPrefs?>() case final prefs?)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.favorite_outline),
+              title: const Text('Budget HP'),
+              subtitle: const Text('Show the limit as a game health bar. Spending takes HP away; the 1st of the month fills it up.'),
+              value: prefs.hpLook,
+              onChanged: prefs.setHpLook,
+            ),
           SaveButton(busy: false, label: 'Save limit', onPressed: () {
             if (_form.currentState!.validate()) _save(parseAmount(_limit));
           }),

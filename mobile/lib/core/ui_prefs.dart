@@ -33,6 +33,16 @@ class UiPrefs extends ChangeNotifier {
   double workHours = 48;
   static const _workKey = 'finverse_work_hours';
 
+  /// Show the month's limit as a game health bar on Home (Budget HP).
+  bool hpLook = true;
+  static const _hpKey = 'finverse_hp_look';
+
+  Future<void> setHpLook(bool value) async {
+    hpLook = value;
+    notifyListeners();
+    await _storage.write(key: _hpKey, value: value.toString());
+  }
+
   Future<void> setWorkHours(double value) async {
     workHours = value;
     notifyListeners();
@@ -44,6 +54,7 @@ class UiPrefs extends ChangeNotifier {
       spendLimit = double.tryParse(await _storage.read(key: _limitKey) ?? '');
       final hours = double.tryParse(await _storage.read(key: _workKey) ?? '');
       if (hours != null && hours > 0) workHours = hours;
+      hpLook = await _storage.read(key: _hpKey) != 'false';
       final saved = await _storage.read(key: _challengeKey);
       final stories = await _storage.read(key: _seenKey);
       if (stories != null) seen = {...(jsonDecode(stories) as List).cast<String>()};

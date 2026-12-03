@@ -59,6 +59,10 @@ class MonthPace {
   /// What can still be spent today. Never more than is left.
   double? get safeToday => limit == null ? null : math.min(perDay! - spentToday, left!);
 
+  /// Budget HP: what is left of the limit after bills to come, out of 100.
+  /// Null without a limit; 0 when over.
+  int? get hp => left == null ? null : (left! / limit! * 100).clamp(0, 100).ceil();
+
   /// Days so far with nothing spent (today counts only once it is over).
   int get noSpendDays => days.take(today - 1).where((v) => v == 0).length;
 }
