@@ -17,6 +17,7 @@ import 'debts_screen.dart';
 import 'essentials_screen.dart';
 import 'home_sections.dart';
 import 'trends_screen.dart';
+import 'heatmap_screen.dart';
 import 'home_hero.dart';
 import 'story_screen.dart';
 import 'insurance_screen.dart';
@@ -173,6 +174,8 @@ class DashboardScreenState extends State<DashboardScreen> {
               ]),
             ),
             if (bill != null) ...[const SizedBox(height: 12), _BillTicket(bill: bill, onPaid: reload)],
+            const SectionHeader('Spending calendar'),
+            SpendCalendarCard(expenses: d.monthTransactions, now: now, onReturn: reload),
             const SizedBox(height: 12),
             Pressable(onTap: () => widget.onNavigate(2), child: _NetWorthCard(wealth: d.wealth, trends: d.trends)),
             SectionHeader('This month', trailing: d.trends.isEmpty ? null : TextButton(onPressed: openTrends, child: const Text('Compare'))),

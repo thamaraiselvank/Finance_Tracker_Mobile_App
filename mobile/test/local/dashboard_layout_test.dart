@@ -36,11 +36,13 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    final down = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
+    await tester.scrollUntilVisible(find.textContaining('since 1 Jan'), 200, scrollable: down);
     expect(find.textContaining('since 1 Jan'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Compare'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.scrollUntilVisible(find.textContaining(RegExp(r'[▲▼] .*% vs \w{3}')).first, 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Compare'), 80, scrollable: down);
+    await tester.scrollUntilVisible(find.textContaining(RegExp(r'[▲▼] .*% vs \w{3}')).first, 200, scrollable: down);
     expect(find.textContaining(RegExp(r'[▲▼] .*% vs \w{3}')), findsWidgets);
-    await tester.scrollUntilVisible(find.text('Previous months'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Previous months'), 300, scrollable: down);
     expect(tester.takeException(), isNull);
   });
 }

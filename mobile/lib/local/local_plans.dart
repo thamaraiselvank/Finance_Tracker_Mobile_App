@@ -181,7 +181,7 @@ class LocalGoalsService implements GoalsService {
       final current = (goal['current_amount_minor'] as int) + amountMinor;
       final target = goal['target_amount_minor'] as int;
       _db.execute('INSERT INTO goal_contributions (id, goal_id, amount_minor, contributed_at) VALUES (?, ?, ?, ?)',
-          [newId(), goalId, amountMinor, nowTimestamp()]);
+          [newId(), goalId, amountMinor, _today().toUtc().toIso8601String()]);
       _db.execute('''UPDATE goals SET current_amount_minor = ?, progress_percentage = ?, status = ?, updated_at = ? WHERE id = ?''', [
         current,
         target == 0 ? 0.0 : _dec2(math.min(current / target * 100, 100.0)),

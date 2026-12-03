@@ -79,6 +79,7 @@ enum ProFeature {
   goals('Goals', 'Save for a house, a trip or retirement and track progress.'),
   calculators('All calculators', 'CAGR and FIRE (early retirement) calculators.'),
   exportFormats('Excel & PDF export', 'Spreadsheet and printable reports for any period.'),
+  heatmap('Full-year spending calendar', 'Every day of the past year in one picture, your longest no-spend run and your costliest weekday.'),
   autoBackup('Automatic backup', 'Encrypted backup to your Google Drive every day or week.'),
   unlimited('No limits', 'Unlimited accounts, budgets, bills, categories and automatic payments.');
 
@@ -197,6 +198,7 @@ class UpgradeScreen extends StatelessWidget {
     'Up to ${FreeLimits.customCategories} categories of your own, with ${FreeLimits.customSubcategories} subcategories in each',
     '${FreeLimits.capturedPerMonth} automatic payments a month (SMS, UPI, screenshots)',
     'Monthly summary and reports',
+    'Spending calendar for the last 3 months',
     'SIP, lumpsum and EMI calculators',
     'App lock, encrypted data, backup & restore',
     'CSV export',
