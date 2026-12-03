@@ -385,6 +385,19 @@ abstract class ImpulseService {
   Future<void> delete(String id);
 }
 
+/// Badges for money habits (phone-only version). Levels are remembered, so
+/// a badge once earned is never lost.
+abstract class BadgesService {
+  /// One entry per badge in `core/achievements.dart`: `id`, `level` (0 to
+  /// 3), `value` (where the user is now), `earned_at` (when the level was
+  /// reached), `new` (a level not seen yet). [streak] is days in a row the
+  /// app was opened; [monthlyLimit] the user's spending limit.
+  Future<List<Json>> list({int streak = 0, double? monthlyLimit});
+
+  /// Everything earned so far has been shown.
+  Future<void> markSeen();
+}
+
 /// Groups of phone notifications the user can switch on and off.
 const notificationKinds = {
   'budget': 'Budget alerts',
@@ -419,6 +432,7 @@ class Services {
     this.backup,
     this.insights,
     this.impulse,
+    this.badges,
   });
 
   final AuthService auth;
@@ -448,4 +462,7 @@ class Services {
 
   /// Impulse Jail. Null in the cloud version.
   final ImpulseService? impulse;
+
+  /// Badges. Null in the cloud version.
+  final BadgesService? badges;
 }

@@ -15,6 +15,7 @@ import '../services/services.dart';
 import 'assessment.dart';
 import 'health_engine.dart';
 import 'local_backup.dart';
+import 'local_badges.dart';
 import 'local_capture.dart';
 import 'local_db.dart';
 import 'local_impulse.dart';
@@ -57,6 +58,7 @@ Services localServices(LocalDb db, {TaxRules? taxRules, StatementPdfReader pdfRe
       backup: LocalBackupService(db),
       insights: LocalInsightsService(db),
       impulse: LocalImpulseService(db),
+      badges: LocalBadgesService(db),
     );
 
 // ---------------------------------------------------------------------------
