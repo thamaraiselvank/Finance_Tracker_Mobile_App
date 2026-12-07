@@ -29,14 +29,14 @@ flutter run --dart-define=API_BASE_URL=http://<your-laptop-ip>:8000/api
 
 (Use your laptop's Wi-Fi IP, not `127.0.0.1`, because the phone is a separate device.)
 
-## Offline (phone-only) version, in progress
+## Offline (phone-only) version: the default
 
-The app is moving to a **local-first** design: all data in an encrypted SQLite
-database on the phone, no account and no server. Run it with:
+The app is **local-first**: all data in an encrypted SQLite database on the
+phone, no account and no server. This is what a plain build makes:
 
 ```powershell
-flutter run --dart-define=FINVERSE_MODE=local
-flutter build apk --dart-define=FINVERSE_MODE=local
+flutter run
+flutter build apk --release
 ```
 
 In this mode:
@@ -175,14 +175,14 @@ both versions, build with the developer switch and use
 **More → Developer → Pretend Pro**:
 
 ```powershell
-flutter build apk --release --dart-define=FINVERSE_MODE=local --dart-define=FINVERSE_DEV=true
+flutter build apk --release --dart-define=FINVERSE_DEV=true
 ```
 
 The Developer screen only exists in debug runs and builds with
 `FINVERSE_DEV=true`; never pass it for the Play Store build.
 
-The default build (without `FINVERSE_MODE`) is unchanged and still uses the
-live backend with sign-in.
+The old cloud app (live backend with sign-in) is still available with
+`--dart-define=FINVERSE_MODE=cloud`.
 
 ## Run on an Android phone
 

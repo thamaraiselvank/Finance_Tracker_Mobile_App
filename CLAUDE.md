@@ -26,17 +26,17 @@ into a **local-first, offline app**:
 
 | Build | Command | Behaviour |
 |---|---|---|
-| **Cloud** (current default) | `flutter build apk --release` | Old app: sign-in, live backend at Cloud Run, everything unlocked, AI advisor. No SMS/notification/share capture. |
-| **Local / offline** (the product) | `flutter build apk --release --dart-define=FINVERSE_MODE=local` | No login page: opens straight to Home (or onboarding the first time). Encrypted on-phone DB, optional app lock, capture, Free/Pro. |
-| **UI redesign** (branch `ui-redesign` only) | local build plus `--dart-define=FINVERSE_VARIANT=ui` | Installs next to the normal app as **Finverse UI** (`….finance_tracker_mobile.ui`, its own data). The user wants the normal offline APK left alone: build, copy to `release/Finverse-UI-changes.apk` (git-ignored), and restore the previous `app-release.apk`. |
+| **Cloud** (old app) | `flutter build apk --release --dart-define=FINVERSE_MODE=cloud` | Old app: sign-in, live backend at Cloud Run, everything unlocked, AI advisor. No SMS/notification/share capture. |
+| **Local / offline** (the product, **default** since 2026-12-07) | `flutter build apk --release` (Play Store: `flutter build appbundle --release`) | No login page: opens straight to Home (or onboarding the first time). Encrypted on-phone DB, optional app lock, capture, Free/Pro. |
+| **UI test copy** (optional) | add `--dart-define=FINVERSE_VARIANT=ui` | Installs next to the normal app as **Finverse UI** (`….finance_tracker_mobile.ui`, its own data). The user wants the normal offline APK left alone: build, copy to `release/Finverse-UI-changes.apk` (git-ignored), and restore the previous `app-release.apk`. |
 | Local + developer tools | add `--dart-define=FINVERSE_DEV=true` | Adds More → Developer → **Pretend Pro**. **Never** use this for the Play Store build. |
 
 - The mode is read in [mobile/lib/config.dart](mobile/lib/config.dart) (`AppConfig.isLocal`).
-- **When you test an offline-only feature, build with `FINVERSE_MODE=local`.**
-  The plain build is the cloud app and does not include capture at all.
+- The plain build is the offline app. The cloud app needs `FINVERSE_MODE=cloud`
+  and does not include capture at all.
 - Never mix local and server data. Anything not available offline shows "not in
   the offline version yet" (`NotAvailableYetException`).
-- Plan: make the offline build the default once wrap-up is done.
+- The offline build became the default on 2026-12-07 (`AppConfig.dataMode`).
 
 ## Repository layout
 
@@ -114,7 +114,7 @@ All work is on the **`local-first`** branch (pushed to origin). `main` still has
 | 5c7b506 | fix | **PDF statement import rebuilt** (`statement_words.dart`, `layout_parser.dart`): PDFium reports each letter's ink, so `.`, `-` and `1` were splitting dates and amounts. Table is now found from value positions + running balance, not headings; tests make real PDFs (`test/import/pdf_statement_test.dart`) |
 | 18fcb61 | — | Import: sample statement template (`import/statement_template.dart`, Excel + CSV, example rows start unticked); holdings default to Zerodha Console |
 
-### Branch `ui-redesign` (not merged into `local-first`)
+### New design (branch `ui-redesign`, merged into `local-first` on 2026-12-07)
 New look from the user-approved design: `core/theme.dart` (`Look`, `figure`, bundled
 Figtree + Bricolage Grotesque), `widgets/pieces.dart` (ScrubBars, ScrubLine, treemap),
 `screens/home_hero.dart` (safe to spend; maths in `core/month_math.dart`, limit and
@@ -141,7 +141,7 @@ bills can be **auto debit** and bills ↔ bank SMS are matched so a payment coun
 categories can have an emoji and built-in ones can be hidden (`pickable`, `categoryLabel`); inbox opens as a
 list with a List / Cards switch; Wealth allocation is a donut with a legend; Impulse Jail explains itself.
 Build Finverse UI with a higher `--build-number` each time (last: 5).
-Merge only when the user asks.
+Work now continues on `local-first`.
 
 Run `git log --stat` for the details. The commit messages describe each feature.
 
@@ -166,7 +166,7 @@ Limits live in `FreeLimits` in [core/pro.dart](mobile/lib/core/pro.dart). For no
    Android OAuth client for `com.finverse.finance_tracker_mobile` with the
    release SHA-1, and enable the Drive API. As of 2026-11-24 this was not done,
    so Drive backup will not sign in until it is.
-5. **Make the offline build the default**, and prepare for Play Store: SMS
+5. Offline build is now the default (done 2026-12-07). Prepare for Play Store: SMS
    permission declaration ("SMS-based money management"), notification-listener
    disclosure, privacy policy, proper release signing.
 6. Later: merge `local-first` into `main` (only when the user asks).
@@ -182,7 +182,7 @@ Limits live in `FreeLimits` in [core/pro.dart](mobile/lib/core/pro.dart). For no
   cd mobile
   flutter analyze
   flutter test                      # ~300+ tests, all must pass
-  flutter build apk --release --dart-define=FINVERSE_MODE=local --dart-define=FINVERSE_DEV=true
+  flutter build apk --release --dart-define=FINVERSE_DEV=true
   ```
   Output: `mobile/build/app/outputs/flutter-apk/app-release.apk`. A release
   build is needed to catch R8/ProGuard problems, and the first Gradle run
