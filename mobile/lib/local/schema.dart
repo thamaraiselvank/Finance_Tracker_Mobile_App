@@ -15,7 +15,7 @@ import '../capture/rules.dart';
 ///  * Booleans are INTEGER 0/1.
 ///  * There is no users table or user_id column: the phone has one owner.
 ///    The single `profile` row replaces `users`.
-const List<String> migrations = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8];
+const List<String> migrations = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8, _v9];
 
 void migrate(Database db) {
   final current = db.select('PRAGMA user_version').first.values.first as int;
@@ -381,6 +381,16 @@ CREATE TABLE impulse_items (
   decided_at TEXT
 );
 CREATE INDEX idx_impulse_status ON impulse_items (status, release_at);
+''';
+
+/// v9: built-in categories can be hidden from the pickers; bills can be
+/// paid by auto debit (added to Money by themselves on the due date, and
+/// matched with the bank SMS so the payment is not counted twice).
+const _v9 = '''
+ALTER TABLE categories ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;
+-- The day auto debit was switched on (NULL: off). Only due dates from then
+-- on are added by themselves.
+ALTER TABLE scheduled_cashflows ADD COLUMN auto_debit_since TEXT;
 ''';
 
 /// Fills the v5 match columns for payments captured before v5.

@@ -346,8 +346,9 @@ class AmountWords extends StatelessWidget {
 }
 
 class TextInput extends StatelessWidget {
-  const TextInput({super.key, required this.controller, required this.label, this.required = false, this.maxLines = 1, this.keyboardType, this.obscure = false, this.validator, this.textCapitalization});
+  const TextInput({super.key, required this.controller, required this.label, this.required = false, this.maxLines = 1, this.keyboardType, this.obscure = false, this.validator, this.textCapitalization, this.hint});
   final TextCapitalization? textCapitalization;
+  final String? hint;
   final TextEditingController controller;
   final String label;
   final bool required;
@@ -366,7 +367,7 @@ class TextInput extends StatelessWidget {
         keyboardType: keyboardType,
         obscureText: obscure,
         textCapitalization: textCapitalization ?? (keyboardType == null ? TextCapitalization.sentences : TextCapitalization.none),
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label, hintText: hint),
         validator: validator ?? (required ? (v) => (v == null || v.trim().isEmpty) ? 'Required' : null : null),
       ),
     );
@@ -442,6 +443,35 @@ class DateInput extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A time of day, picked with the clock. Optional: it can be cleared.
+class TimeInput extends StatelessWidget {
+  const TimeInput({super.key, required this.label, required this.value, required this.onChanged});
+  final String label;
+  final TimeOfDay? value;
+  final ValueChanged<TimeOfDay?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            final picked = await showTimePicker(context: context, initialTime: value ?? TimeOfDay.now());
+            if (picked != null) onChanged(picked);
+          },
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: label,
+              suffixIcon: value != null
+                  ? IconButton(tooltip: 'Remove the time', icon: const Icon(Icons.clear), onPressed: () => onChanged(null))
+                  : const Icon(Icons.schedule, size: 20),
+            ),
+            child: Text(value == null ? 'Add time' : value!.format(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      );
 }
 
 /// Primary save button that shows a spinner while [busy].

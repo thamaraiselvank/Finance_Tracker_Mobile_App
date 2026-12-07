@@ -8,6 +8,7 @@ library;
 import '../services/errors.dart';
 import '../services/services.dart';
 import 'local_db.dart';
+import 'local_wealth.dart' show LocalSchedulesService;
 import 'py_round.dart';
 import 'validate.dart';
 
@@ -17,6 +18,13 @@ const localUserId = 'local-user';
 /// Sources whose messages could be read again (SMS, notifications, shares):
 /// deleting such a transaction hides it so it is never captured twice.
 const capturedSources = {'SMS', 'UPI_NOTIFICATION', 'SHARE'};
+
+/// The emoji a category shows, or null for the built-in icon names
+/// ("Tag", "Briefcase", ...).
+String? emojiOf(String? icon) {
+  if (icon == null || icon.trim().isEmpty) return null;
+  return RegExp(r'^[A-Za-z0-9 _-]+$').hasMatch(icon) ? null : icon;
+}
 
 const accountTypes = {'SAVINGS', 'CURRENT', 'CREDIT_CARD', 'WALLET', 'FIXED_DEPOSIT', 'INVESTMENT', 'OTHER'};
 const transactionTypes = {'INCOME', 'EXPENSE', 'TRANSFER'};
@@ -152,8 +160,10 @@ class LocalCategoriesService implements CategoriesService {
           'name': c['name'],
           'type': c['type'],
           'icon': c['icon'],
+          'emoji': emojiOf(c['icon'] as String?),
           'color': c['color'],
           'is_system': c['is_system'] == 1,
+          'is_hidden': c['is_hidden'] == 1,
           'subcategories': byCategory[c['id']] ?? <Json>[],
           'created_at': c['created_at'],
         },
@@ -182,23 +192,42 @@ class LocalCategoriesService implements CategoriesService {
     return row;
   }
 
+  /// A short emoji (or nothing): stored in the icon column.
+  String _icon(String? emoji) {
+    final clean = emoji?.trim() ?? '';
+    if (clean.isEmpty) return 'Tag';
+    if (clean.runes.length > 8 || emojiOf(clean) == null) throw const ServiceException('Please choose one emoji.');
+    return clean;
+  }
+
   @override
-  Future<String> create({required String name, required String type, required String color}) async {
+  Future<String> create({required String name, required String type, required String color, String? emoji}) async {
     if (type != 'EXPENSE' && type != 'INCOME') throw const ServiceException('Choose spending or income.');
     final clean = _name(name);
     if (_taken('categories', 'type', type, clean)) throw ServiceException('There is already a category called $clean.');
     final id = newId();
-    _db.execute("INSERT INTO categories (id, name, type, icon, color, is_system, created_at) VALUES (?, ?, ?, 'Tag', ?, 0, ?)", [id, clean, type, color, nowTimestamp()]);
+    _db.execute('INSERT INTO categories (id, name, type, icon, color, is_system, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+        [id, clean, type, _icon(emoji), color, nowTimestamp()]);
     return id;
   }
 
   @override
-  Future<void> update(String id, {required String name, required String color}) async {
+  Future<void> update(String id, {required String name, required String color, String? emoji}) async {
     final row = _custom(id);
     final clean = _name(name);
     if (_taken('categories', 'type', row['type'] as String, clean, except: id)) throw ServiceException('There is already a category called $clean.');
-    _db.execute('UPDATE categories SET name = ?, color = ? WHERE id = ?', [clean, color, id]);
+    _db.execute('UPDATE categories SET name = ?, color = ?, icon = ? WHERE id = ?', [clean, color, _icon(emoji), id]);
   }
+
+  @override
+  Future<void> setHidden(String id, bool hidden) async {
+    _db.execute('UPDATE categories SET is_hidden = ? WHERE id = ?', [hidden ? 1 : 0, id]);
+    if (_db.changes == 0) throw const NotFoundException('This category no longer exists.');
+  }
+
+  @override
+  Future<void> setBuiltInHidden(String type, bool hidden) async =>
+      _db.execute('UPDATE categories SET is_hidden = ? WHERE is_system = 1 AND type = ?', [hidden ? 1 : 0, type]);
 
   @override
   Future<int> usage(String id) async => _db.queryOne("SELECT COUNT(*) AS n FROM transactions WHERE category_id = ? AND status <> 'IGNORED'", [id])!['n'] as int;
@@ -276,8 +305,12 @@ class LocalTransactionsService implements TransactionsService {
   final LocalDb _db;
   final DateTime Function() _today;
 
+  /// Bills on auto debit that fell due are added before Money is read.
+  void _autoDebits() => LocalSchedulesService(_db, today: _today).recordAutoDebits();
+
   @override
   Future<List<Json>> list({DateTime? start, DateTime? end, String? type, int? limit}) async {
+    _autoDebits();
     final where = [_confirmed];
     final params = <Object?>[];
     if (type != null && type.toUpperCase() != 'ALL') {
@@ -294,7 +327,7 @@ class LocalTransactionsService implements TransactionsService {
     }
     params.add(limit ?? 100);
     return _db
-        .query('$txSelect WHERE ${where.join(' AND ')} ORDER BY t.date DESC, t.created_at DESC LIMIT ?', params)
+        .query('$txSelect WHERE ${where.join(' AND ')} ORDER BY t.date DESC, COALESCE(t.occurred_at, t.created_at) DESC LIMIT ?', params)
         .map(transactionOut)
         .toList();
   }
@@ -306,6 +339,7 @@ class LocalTransactionsService implements TransactionsService {
     if (start != null && end != null && dateOnly(start).compareTo(dateOnly(end)) > 0) {
       throw const ServiceException('Start date must be on or before end date.');
     }
+    _autoDebits();
     final today = _today();
     final where = [_confirmed];
     final params = <Object?>[];
@@ -329,7 +363,7 @@ class LocalTransactionsService implements TransactionsService {
       SELECT COALESCE(SUM(CASE WHEN t.type = 'INCOME' THEN t.amount_minor ELSE 0 END), 0) AS income,
              COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount_minor ELSE 0 END), 0) AS expense
       FROM transactions t WHERE $_confirmed AND t.date >= ?''', [since])!;
-    final recent = _db.query('$txSelect WHERE $_confirmed ORDER BY t.date DESC, t.created_at DESC LIMIT 10');
+    final recent = _db.query('$txSelect WHERE $_confirmed ORDER BY t.date DESC, COALESCE(t.occurred_at, t.created_at) DESC LIMIT 10');
 
     final income = fromMinor(totals['income'] as int);
     final expense = fromMinor(totals['expense'] as int);
@@ -358,10 +392,10 @@ class LocalTransactionsService implements TransactionsService {
       _checkCategory(categoryId, subcategoryId);
       final amountMinor = toMinor(amount);
       _db.execute(
-        '''INSERT INTO transactions (id, account_id, category_id, subcategory_id, type, amount_minor, date, description, notes, tags, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+        '''INSERT INTO transactions (id, account_id, category_id, subcategory_id, type, amount_minor, date, description, notes, tags, occurred_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
         [newId(), accountId, categoryId, subcategoryId, type, amountMinor, date, description,
-          readString(transaction, 'notes'), readString(transaction, 'tags'), nowTimestamp()],
+          readString(transaction, 'notes'), readString(transaction, 'tags'), _readMoment(transaction, 'occurred_at'), nowTimestamp()],
       );
       _applyToBalance(accountId, type, amountMinor);
     });
@@ -385,6 +419,7 @@ class LocalTransactionsService implements TransactionsService {
       if (changes.containsKey('description')) columns['description'] = readString(changes, 'description', required: true);
       if (changes.containsKey('notes')) columns['notes'] = readString(changes, 'notes');
       if (changes.containsKey('tags')) columns['tags'] = readString(changes, 'tags');
+      if (changes.containsKey('occurred_at')) columns['occurred_at'] = _readMoment(changes, 'occurred_at');
       if (columns.isEmpty) return;
 
       final merged = {...existing, ...columns};
@@ -420,7 +455,9 @@ class LocalTransactionsService implements TransactionsService {
       if (accountId != null && existing['status'] == 'CONFIRMED') {
         _applyToBalance(accountId, existing['type'] as String, -(existing['amount_minor'] as int), existing['direction'] as String?);
       }
-      if (capturedSources.contains(existing['source'])) {
+      // Captured payments, and bill payments (auto debit would add them
+      // again, and one may carry a bank message), are only hidden.
+      if (capturedSources.contains(existing['source']) || existing['source'] == 'SCHEDULE') {
         _db.execute("UPDATE transactions SET status = 'IGNORED' WHERE id = ?", [id]);
       } else {
         _db.execute('DELETE FROM transactions WHERE id = ?', [id]);
@@ -500,8 +537,18 @@ Json transactionOut(Row r) => {
       'source': r['source'],
       'status': r['status'],
       'direction': r['direction'],
+      'occurred_at': r['occurred_at'],
       'created_at': r['created_at'],
     };
+
+/// A moment given as text, stored in UTC like captured payments.
+String? _readMoment(Json input, String key) {
+  final raw = input[key];
+  if (raw == null || (raw is String && raw.trim().isEmpty)) return null;
+  final at = DateTime.tryParse(raw.toString());
+  if (at == null) throw ValidationException(key, 'Enter a valid time');
+  return at.toUtc().toIso8601String();
+}
 
 // ---------------------------------------------------------------------------
 // Budgets  (routers/budgets.py)

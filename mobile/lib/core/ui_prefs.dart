@@ -37,6 +37,18 @@ class UiPrefs extends ChangeNotifier {
   bool hpLook = true;
   static const _hpKey = 'finverse_hp_look';
 
+  /// When the limit comes from income: true keeps the savings target aside
+  /// (income − savings %); false uses the whole income, for people whose
+  /// savings already go out as bills (gold chit, RD, SIP).
+  bool keepSavingsAside = true;
+  static const _asideKey = 'finverse_keep_savings_aside';
+
+  Future<void> setKeepSavingsAside(bool value) async {
+    keepSavingsAside = value;
+    notifyListeners();
+    await _storage.write(key: _asideKey, value: value.toString());
+  }
+
   Future<void> setHpLook(bool value) async {
     hpLook = value;
     notifyListeners();
@@ -55,6 +67,7 @@ class UiPrefs extends ChangeNotifier {
       final hours = double.tryParse(await _storage.read(key: _workKey) ?? '');
       if (hours != null && hours > 0) workHours = hours;
       hpLook = await _storage.read(key: _hpKey) != 'false';
+      keepSavingsAside = await _storage.read(key: _asideKey) != 'false';
       final saved = await _storage.read(key: _challengeKey);
       final stories = await _storage.read(key: _seenKey);
       if (stories != null) seen = {...(jsonDecode(stories) as List).cast<String>()};
@@ -104,4 +117,13 @@ class UiPrefs extends ChangeNotifier {
 double? hourlyPayOf(BuildContext context) => hourlyPay(
       monthlyIncome: toDouble(context.watch<AppState>().user?['monthly_income']),
       hoursPerWeek: context.watch<UiPrefs?>()?.workHours ?? 48,
+    );
+
+/// The month's spending limit: the user's own amount, else their income
+/// (less the savings target, unless they chose to use all of it).
+double? limitFrom(UiPrefs? prefs, Map<String, dynamic>? user) =>
+    prefs?.spendLimit ??
+    suggestedLimit(
+      monthlyIncome: toDouble(user?['monthly_income']),
+      targetSavingsRate: prefs?.keepSavingsAside == false ? 0 : toDouble(user?['target_savings_rate']),
     );

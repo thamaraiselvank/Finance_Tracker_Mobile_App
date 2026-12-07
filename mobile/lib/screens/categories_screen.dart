@@ -11,6 +11,17 @@ import '../widgets/transaction_tile.dart' show parseHexColor;
 bool isCustomCategory(Json c) => c['is_system'] != true;
 bool isCustomSubcategory(Json s) => !s['id'].toString().startsWith('00000000-');
 
+/// Shown when making a category; any other emoji can be typed.
+const _emojis = ['🍔', '☕', '🛒', '🍕', '🚗', '⛽', '🚌', '🏠', '💡', '📱', '🎬', '✈️', '🎁', '💊', '📚', '👕', '💇', '🐶', '👶', '🏋️', '🎮', '💰', '💼', '📈', '🪙', '🧾', '🙏', '❤️'];
+
+/// Categories to offer when choosing: hidden ones are left out, except
+/// [keep] (the one already chosen), so an old payment still shows its own.
+List<Json> pickable(Iterable<Json> categories, {Object? keep}) =>
+    categories.where((c) => c['is_hidden'] != true || (keep != null && c['id'].toString() == keep.toString())).toList();
+
+/// "🍔 Food" (or just the name when it has no emoji).
+String categoryLabel(Json c) => [if (c['emoji'] case final String e) e, c['name'].toString()].join(' ');
+
 const _colours = ['#0B7A68', '#2F66C4', '#E0674E', '#E8A317', '#8A63C9', '#0E7490', '#C2478A', '#5E7A3A', '#7A5A3A', '#64748B'];
 
 /// Asks for a new category and saves it. Returns its id, or null. Free users
@@ -131,12 +142,15 @@ class _CategorySheetState extends State<_CategorySheet> {
   late final _name = TextEditingController(text: widget.existing?['name'] as String? ?? '');
   late String _type = widget.type;
   late String _colour = widget.existing?['color'] as String? ?? _colours.first;
+  late String? _emoji = widget.existing?['emoji'] as String?;
+  late final _typed = TextEditingController(text: _emojis.contains(_emoji) ? '' : _emoji ?? '');
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _name.dispose();
+    _typed.dispose();
     super.dispose();
   }
 
@@ -146,10 +160,10 @@ class _CategorySheetState extends State<_CategorySheet> {
       final service = context.services.categories;
       final String id;
       if (widget.existing == null) {
-        id = await service.create(name: _name.text, type: _type, color: _colour);
+        id = await service.create(name: _name.text, type: _type, color: _colour, emoji: _emoji);
       } else {
         id = widget.existing!['id'] as String;
-        await service.update(id, name: _name.text, color: _colour);
+        await service.update(id, name: _name.text, color: _colour, emoji: _emoji);
       }
       if (mounted) Navigator.pop(context, id);
     } catch (e) {
@@ -198,6 +212,36 @@ class _CategorySheetState extends State<_CategorySheet> {
               ),
             ),
         ]),
+        const SizedBox(height: 18),
+        Text('Emoji (optional)', style: TextStyle(fontWeight: FontWeight.w700, color: Look.of(context).ink)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 4, runSpacing: 4, children: [
+          for (final e in _emojis)
+            Pressable(
+              label: '$e${e == _emoji ? ', chosen' : ''}',
+              onTap: () => setState(() {
+                _emoji = e == _emoji ? null : e;
+                _typed.clear();
+              }),
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: e == _emoji ? parseHexColor(_colour, AppColors.brand).withValues(alpha: 0.2) : null,
+                  borderRadius: BorderRadius.circular(12),
+                  border: e == _emoji ? Border.all(color: parseHexColor(_colour, AppColors.brand), width: 2) : null,
+                ),
+                child: Text(e, style: const TextStyle(fontSize: 22)),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _typed,
+          decoration: const InputDecoration(labelText: 'Or type any emoji', hintText: 'Use your keyboard’s emoji button'),
+          onChanged: (v) => setState(() => _emoji = v.trim().isEmpty ? null : v.trim()),
+        ),
         const SizedBox(height: 8),
         SaveButton(busy: _busy, onPressed: _save, label: widget.existing == null ? 'Add category' : 'Save'),
       ]);
@@ -316,7 +360,22 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             const SectionHeader('Yours'),
             if (mine.isEmpty) Block(child: Text('None yet. Tap Category to add one.', style: TextStyle(color: look.mute))),
             for (final c in mine) _tile(c, look),
-            const SectionHeader('Built in'),
+            SectionHeader(
+              'Built in',
+              trailing: builtIn.isEmpty
+                  ? null
+                  : TextButton(
+                      onPressed: () => _run(() => context.services.categories.setBuiltInHidden(_type, !builtIn.every((c) => c['is_hidden'] == true))),
+                      child: Text(builtIn.every((c) => c['is_hidden'] == true) ? 'Show all' : 'Hide all'),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Don’t need some of these? Tap the eye to hide them. Hidden categories are left out when you pick one; payments that already use them keep them.',
+                style: TextStyle(color: look.mute, fontSize: 13),
+              ),
+            ),
             for (final c in builtIn) _tile(c, look),
           ]);
         },
@@ -327,6 +386,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget _tile(Json c, Look look) {
     final open = _open == c['id'];
     final custom = isCustomCategory(c);
+    final hidden = c['is_hidden'] == true;
     final subs = ((c['subcategories'] as List?) ?? const []).map((s) => Map<String, dynamic>.from(s as Map)).toList();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -341,15 +401,39 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Row(children: [
-                    Container(width: 16, height: 16, decoration: BoxDecoration(color: parseHexColor(c['color'] as String?, AppColors.brand), shape: BoxShape.circle)),
+                    if (c['emoji'] case final String e)
+                      Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: parseHexColor(c['color'] as String?, AppColors.brand).withValues(alpha: 0.18), shape: BoxShape.circle),
+                        child: Text(e, style: const TextStyle(fontSize: 18)),
+                      )
+                    else
+                      Container(width: 16, height: 16, decoration: BoxDecoration(color: parseHexColor(c['color'] as String?, AppColors.brand), shape: BoxShape.circle)),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(c['name'].toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                    Expanded(
+                      child: Text(c['name'].toString(),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: hidden ? look.mute : null,
+                            decoration: hidden ? TextDecoration.lineThrough : null,
+                          )),
+                    ),
+                    if (hidden) Padding(padding: const EdgeInsets.only(right: 8), child: Text('Hidden', style: TextStyle(color: look.mute, fontSize: 13))),
                     Text('${subs.length}', style: TextStyle(color: look.mute)),
                     Icon(open ? Icons.expand_less : Icons.expand_more, color: look.mute),
                   ]),
                 ),
               ),
             ),
+            if (!custom)
+              IconButton(
+                tooltip: hidden ? 'Show ${c['name']}' : 'Hide ${c['name']}',
+                onPressed: () => _run(() => context.services.categories.setHidden(c['id'] as String, !hidden)),
+                icon: Icon(hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: look.mute),
+              ),
             if (custom)
               PopupMenuButton<String>(
                 tooltip: 'Change ${c['name']}',

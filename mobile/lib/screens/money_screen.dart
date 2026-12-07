@@ -81,6 +81,7 @@ class _TransactionFormState extends State<TransactionForm> {
   late String _type;
   String? _accountId, _categoryId, _subcategoryId;
   late DateTime _date;
+  TimeOfDay? _time;
   late final TextEditingController _amount, _description, _notes;
   bool _busy = false;
   bool _loadingOptions = true;
@@ -99,6 +100,8 @@ class _TransactionFormState extends State<TransactionForm> {
     _categoryId = e['category_id']?.toString();
     _subcategoryId = e['subcategory_id']?.toString();
     _date = toDate(e['date']) ?? DateTime.now();
+    final at = DateTime.tryParse(e['occurred_at']?.toString() ?? '')?.toLocal();
+    _time = at != null ? TimeOfDay.fromDateTime(at) : (_isEdit ? null : TimeOfDay.now());
     _amount = TextEditingController(text: e['amount'] != null ? _trim(toDouble(e['amount'])) : '');
     _description = TextEditingController(text: e['description']?.toString() ?? '');
     _notes = TextEditingController(text: e['notes']?.toString() ?? '');
@@ -136,12 +139,18 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   List<Map<String, dynamic>> get _typeCategories =>
-      _categories.where((c) => (c['type'] as String?)?.toUpperCase() == _type).toList();
+      pickable(_categories.where((c) => (c['type'] as String?)?.toUpperCase() == _type), keep: _categoryId);
 
   List<Map<String, dynamic>> get _subcategories {
     final cat = _categories.where((c) => c['id'].toString() == _categoryId).firstOrNull;
     return (cat?['subcategories'] as List? ?? []).map((e) => Map<String, dynamic>.from(e)).toList();
   }
+
+  bool get _keepsTime => context.services.capture != null;
+
+  /// Notes were for extra details; the description says enough, so the box
+  /// shows only for a payment that already has a note (e.g. from an SMS).
+  bool get _showNotes => (widget.existing?['notes']?.toString().trim() ?? '').isNotEmpty;
 
   /// The phone version lets users add their own categories.
   bool get _canAddCategories => _type != 'TRANSFER' && context.services.capture != null;
@@ -190,6 +199,8 @@ class _TransactionFormState extends State<TransactionForm> {
             'date': apiDate(_date),
             'description': _description.text.trim(),
             'notes': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+            // The phone version keeps the time too (the cloud API has no field for it).
+            if (_keepsTime) 'occurred_at': _time == null ? null : DateTime(_date.year, _date.month, _date.day, _time!.hour, _time!.minute).toIso8601String(),
           };
           if (_isEdit) {
             await context.services.transactions.update(widget.existing!['id'].toString(), payload);
@@ -250,7 +261,7 @@ class _TransactionFormState extends State<TransactionForm> {
         ),
         AmountField(controller: _amount, label: 'Amount', prefix: money.symbol),
         if (_type == 'EXPENSE') _WorkHoursHint(amount: _amount),
-        TextInput(controller: _description, label: 'Description', required: true),
+        TextInput(controller: _description, label: 'What was it for?', hint: 'e.g. Lunch, Petrol, Rent, Swiggy', required: true),
         DropdownInput<String>(
           label: 'Account',
           value: _accountId,
@@ -262,7 +273,7 @@ class _TransactionFormState extends State<TransactionForm> {
           label: 'Category',
           value: _categoryId,
           required: false,
-          items: {for (final c in _typeCategories) c['id'].toString(): c['name'].toString()},
+          items: {for (final c in _typeCategories) c['id'].toString(): categoryLabel(c)},
           onChanged: (v) => setState(() {
             _categoryId = v;
             _subcategoryId = null;
@@ -285,8 +296,17 @@ class _TransactionFormState extends State<TransactionForm> {
               if (_categoryId != null) ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('New subcategory'), onPressed: _newSubcategory),
             ]),
           ),
-        DateInput(label: 'Date', value: _date, lastDate: DateTime.now().add(const Duration(days: 365)), onChanged: (d) => setState(() => _date = d ?? _date)),
-        TextInput(controller: _notes, label: 'Notes (optional)', maxLines: 2),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            flex: 3,
+            child: DateInput(label: 'Date', value: _date, lastDate: DateTime.now().add(const Duration(days: 365)), onChanged: (d) => setState(() => _date = d ?? _date)),
+          ),
+          if (_keepsTime) ...[
+            const SizedBox(width: 10),
+            Expanded(flex: 2, child: TimeInput(label: 'Time', value: _time, onChanged: (t) => setState(() => _time = t))),
+          ],
+        ]),
+        if (_showNotes) TextInput(controller: _notes, label: 'Note', maxLines: 2),
         SaveButton(busy: _busy, onPressed: _save, label: _isEdit ? 'Save changes' : 'Add transaction'),
         if (_isEdit) ...[
           const SizedBox(height: 8),

@@ -125,7 +125,7 @@ class PlanScreenState extends State<PlanScreen> {
               ],
               const SectionHeader('Tools'),
               for (final (icon, title, note, page, pro) in <(IconData, String, String, Widget, ProFeature?)>[
-                if (context.services.impulse != null) (Icons.lock_clock_outlined, 'Impulse Jail', 'Wait before you buy, keep what you let go', const ImpulseJailScreen(), null),
+                if (context.services.impulse != null) (Icons.lock_clock_outlined, 'Impulse Jail', 'Make wants wait a day before you buy', const ImpulseJailScreen(), null),
                 if (context.services.badges != null) (Icons.emoji_events_outlined, 'Badges', 'No-Spend Warrior, Budget Ninja and more', const AchievementsScreen(), null),
                 (Icons.calendar_month_outlined, 'Spending calendar', 'Every day coloured by what went out', const HeatmapScreen(), null),
                 (Icons.fact_check_outlined, 'Financial check-up', '15 questions, personalised next steps', const AssessmentScreen(), ProFeature.checkup),

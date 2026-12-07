@@ -112,7 +112,7 @@ void main() {
     await show(t, const CategoriesScreen(), pro: false);
     await t.tap(find.widgetWithText(FloatingActionButton, 'Category'));
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField), 'Last one');
+    await t.enterText(find.widgetWithText(TextField, 'Category name'), 'Last one');
     await t.tap(find.text('Add category'));
     await t.pumpAndSettle();
     expect(find.text('Last one'), findsOneWidget);
@@ -149,7 +149,7 @@ void main() {
     await show(t, const CategoriesScreen(), pro: true);
     await t.tap(find.widgetWithText(FloatingActionButton, 'Category'));
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField), 'Food & Groceries');
+    await t.enterText(find.widgetWithText(TextField, 'Category name'), 'Food & Groceries');
     await t.tap(find.text('Add category'));
     await t.pumpAndSettle();
     expect(find.text('There is already a category called Food & Groceries.'), findsOneWidget);
@@ -161,7 +161,7 @@ void main() {
     await show(t, const Scaffold(body: SingleChildScrollView(child: TransactionForm())), pro: false);
     await t.tap(find.text('New category'));
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField).last, 'Pets');
+    await t.enterText(find.widgetWithText(TextField, 'Category name'), 'Pets');
     await t.tap(find.text('Add category'));
     await t.pumpAndSettle();
     expect(find.text('Pets'), findsOneWidget, reason: 'it is chosen');

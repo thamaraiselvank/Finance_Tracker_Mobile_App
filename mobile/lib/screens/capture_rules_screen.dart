@@ -48,7 +48,7 @@ class PaymentKindPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final kinds = [direction == 'IN' ? 'INCOME' : 'EXPENSE', 'TRANSFER', 'IGNORE'];
-    final options = categories.where((c) => c['type'] == type).toList();
+    final options = pickable(categories.where((c) => c['type'] == type), keep: categoryId);
     final selected = options.where((c) => c['id'] == categoryId).firstOrNull;
     final subs = (selected?['subcategories'] as List?)?.cast<Json>() ?? const <Json>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -67,7 +67,7 @@ class PaymentKindPicker extends StatelessWidget {
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final c in options)
             ChoiceChip(
-              label: Text(c['name'].toString()),
+              label: Text(categoryLabel(c)),
               selected: c['id'] == categoryId,
               onSelected: (on) => onChanged(type, on ? c['id'] as String : null, null),
             ),

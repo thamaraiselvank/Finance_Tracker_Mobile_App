@@ -24,7 +24,8 @@ import 'capture_rules_screen.dart';
 class ReviewInboxScreen extends StatefulWidget {
   const ReviewInboxScreen({super.key, this.cards = false});
 
-  /// Start with one big card at a time (else the list).
+  /// Start with one big card at a time (else the list, the default: easier
+  /// when many payments are waiting).
   final bool cards;
 
   @override
@@ -440,11 +441,11 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                     },
                     child: const Text('Undo'),
                   ),
-                if ((items ?? []).isNotEmpty)
-                  IconButton(
-                    tooltip: deck ? 'See as a list' : 'One at a time',
-                    onPressed: () => setState(() => _deck = !_deck),
-                    icon: Icon(deck ? Icons.view_agenda_outlined : Icons.style_outlined),
+                if (deck)
+                  TextButton.icon(
+                    onPressed: () => setState(() => _deck = false),
+                    icon: const Icon(Icons.view_list_outlined, size: 20),
+                    label: const Text('List'),
                   ),
                 if (_confirmingAll)
                   const Padding(
@@ -513,6 +514,10 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
             _CaughtUp(celebrate: _reviewed > 0, reviewed: _reviewed)
           else ...[
             const SizedBox(height: 8),
+            if (!_selecting) ...[
+              _ViewSwitch(cards: false, onChanged: (cards) => setState(() => _deck = cards)),
+              const SizedBox(height: 10),
+            ],
             if (_reviewed > 0) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
@@ -817,7 +822,7 @@ class _BigCard extends StatelessWidget {
     final category = item['category_name'] as String?;
     final sub = item['subcategory_name'] as String?;
     final seen = ((item['seen_via'] as List?) ?? const []).cast<Json>();
-    final reason = category == null && item['suggest_source'] != 'USER' ? null : _reason(item, theme);
+    final reason = category == null && item['suggest_source'] != 'USER' && item['suggest_source'] != 'BILL' ? null : _reason(item, theme);
     final tint = lean >= 0 ? AppColors.income : AppColors.expense;
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 14),
@@ -1019,6 +1024,7 @@ class _CaughtUp extends StatelessWidget {
 /// Why the category was chosen.
 (IconData, String, Color?)? _reason(Json item, ThemeData theme) => switch (item['suggest_source']) {
       'RULE' => (Icons.auto_awesome, 'Learned from your choice', AppColors.income),
+      'BILL' => (Icons.event_repeat, 'Your bill: ${item['suggest_label'] ?? 'recurring payment'}', AppColors.income),
       'BUILTIN' => (Icons.rule, item['suggest_label'] as String? ?? 'Built-in rule', AppColors.info),
       'GUESS' => (Icons.help_outline, 'Guess · please check', AppColors.warning),
       'USER' => (Icons.check, 'Your choice', theme.colorScheme.outline),
@@ -1058,7 +1064,7 @@ class _PendingCard extends StatelessWidget {
     final sub = item['subcategory_name'] as String?;
     final categoryText = category == null ? null : (sub == null ? category : '$category · $sub');
     final seen = ((item['seen_via'] as List?) ?? const []).cast<Json>();
-    final reason = categoryText == null && item['suggest_source'] != 'USER' ? null : _reason(item, theme);
+    final reason = categoryText == null && item['suggest_source'] != 'USER' && item['suggest_source'] != 'BILL' ? null : _reason(item, theme);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1429,4 +1435,25 @@ class _HistoryChoiceCardState extends State<_HistoryChoiceCard> {
       ),
     );
   }
+}
+
+/// "List | Cards" at the top of the inbox, so both ways are easy to find.
+class _ViewSwitch extends StatelessWidget {
+  const _ViewSwitch({required this.cards, required this.onChanged});
+  final bool cards;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, icon: Icon(Icons.view_list_outlined), label: Text('List')),
+            ButtonSegment(value: true, icon: Icon(Icons.style_outlined), label: Text('Cards (swipe)')),
+          ],
+          selected: {cards},
+          onSelectionChanged: (s) => onChanged(s.first),
+        ),
+      );
 }

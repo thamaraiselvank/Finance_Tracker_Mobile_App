@@ -126,7 +126,7 @@ class MoreScreen extends StatelessWidget {
         const _Label('Money'),
         Column(children: [
             if (context.services.capture != null)
-              _item(context, Icons.inbox_outlined, 'Review inbox', 'Payments from bank SMS, UPI apps and screenshots', const ReviewInboxScreen(cards: true)),
+              _item(context, Icons.inbox_outlined, 'Review inbox', 'Payments from bank SMS, UPI apps and screenshots', const ReviewInboxScreen()),
             if (context.services.capture != null)
               _item(context, Icons.auto_awesome_outlined, 'Auto-categorise rules', 'What Finverse learned from your choices', const CaptureRulesScreen(), pro: ProFeature.rules),
             if (context.services.capture != null)

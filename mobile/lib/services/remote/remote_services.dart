@@ -101,9 +101,13 @@ class RemoteCategoriesService implements CategoriesService {
   // Not offered in the cloud version (the screens hide it).
   static Never _phoneOnly() => throw const ServiceException('Your own categories are only in the phone version.');
   @override
-  Future<String> create({required String name, required String type, required String color}) async => _phoneOnly();
+  Future<String> create({required String name, required String type, required String color, String? emoji}) async => _phoneOnly();
   @override
-  Future<void> update(String id, {required String name, required String color}) async => _phoneOnly();
+  Future<void> update(String id, {required String name, required String color, String? emoji}) async => _phoneOnly();
+  @override
+  Future<void> setHidden(String id, bool hidden) async => _phoneOnly();
+  @override
+  Future<void> setBuiltInHidden(String type, bool hidden) async => _phoneOnly();
   @override
   Future<void> delete(String id) async => _phoneOnly();
   @override

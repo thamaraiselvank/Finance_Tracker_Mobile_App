@@ -7,6 +7,7 @@ import '../core/format.dart';
 import '../core/pro.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import 'categories_screen.dart' show pickable, categoryLabel;
 
 const scheduleFrequencies = {'WEEKLY': 'Weekly', 'MONTHLY': 'Monthly', 'QUARTERLY': 'Quarterly', 'YEARLY': 'Yearly'};
 const _incomeSources = {'SALARY': 'Salary', 'RENTAL_INCOME': 'Rent received', 'DIVIDEND': 'Dividend', 'INTEREST': 'Interest', 'OTHER': 'Other'};
@@ -152,7 +153,9 @@ class _UpcomingTabState extends State<_UpcomingTab> with AutomaticKeepAliveClien
             trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text('${o['amount_is_estimate'] == true ? '~' : ''}${state.money.format(isDone ? o['actual_amount'] : o['amount'], hidden: state.hideAmounts)}',
                   style: TextStyle(fontWeight: FontWeight.w700, color: isIncome ? AppColors.income : null)),
-              if (!isDone) Text('Tap to mark ${isIncome ? 'received' : 'paid'}', style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary)),
+              if (!isDone)
+                Text(o['auto_debit'] == true && status != 'overdue' ? 'Auto debit' : 'Tap to mark ${isIncome ? 'received' : 'paid'}',
+                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary)),
             ]),
             onTap: isDone ? null : () => _markDone(o),
           );
@@ -243,6 +246,7 @@ class _AllSchedulesTabState extends State<_AllSchedulesTab> with AutomaticKeepAl
                     subtitle: Text([
                       _every(s),
                       if (s['account_name'] != null) s['account_name'],
+                      if (s['auto_debit'] == true) 'Auto debit',
                       if (s['is_active'] == false) 'Paused',
                     ].join(' • ')),
                     trailing: Text(state.money.format(s['amount'], hidden: state.hideAmounts), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -291,6 +295,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
   late DateTime _start;
   DateTime? _end;
   bool _estimate = false;
+  bool _autoDebit = false;
   bool _active = true;
   bool _busy = false;
   bool _loadingOptions = true;
@@ -315,6 +320,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
     _start = toDate(e['start_date']) ?? DateTime.now();
     _end = toDate(e['end_date']);
     _estimate = e['amount_is_estimate'] == true;
+    _autoDebit = e['auto_debit'] == true;
     _active = e['is_active'] != false;
     _loadOptions();
   }
@@ -340,6 +346,9 @@ class _ScheduleFormState extends State<ScheduleForm> {
     if (mounted) setState(() => _loadingOptions = false);
   }
 
+  /// Phone version only: it can match the bank SMS.
+  bool get _offersAutoDebit => context.services.capture != null;
+
   Map<String, String> get _sources => _flow == 'INCOME' ? _incomeSources : _expenseSources;
 
   Future<void> _save() => runSave(
@@ -359,6 +368,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
             'start_date': apiDate(_start),
             'end_date': _end == null ? null : apiDate(_end!),
           };
+          if (_offersAutoDebit) payload['auto_debit'] = _flow == 'EXPENSE' && _autoDebit;
           if (!_linked) {
             payload['flow_type'] = _flow;
             payload['source_type'] = _source;
@@ -396,7 +406,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
       return const EmptyState(icon: Icons.account_balance_outlined, title: 'Add an account first', message: 'Recurring items are paid from, or received into, an account.');
     }
     final money = context.read<AppState>().money;
-    final cats = _categories.where((c) => c['type'] == _flow).toList();
+    final cats = pickable(_categories.where((c) => c['type'] == _flow), keep: _categoryId);
     return Form(
       key: _formKey,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -431,8 +441,17 @@ class _ScheduleFormState extends State<ScheduleForm> {
           Expanded(child: DropdownInput<String>(label: 'Frequency', value: _frequency, items: scheduleFrequencies, onChanged: (v) => setState(() => _frequency = v ?? 'MONTHLY'))),
         ]),
         DropdownInput<String>(label: 'Account', value: _accountId, items: {for (final a in _accounts) a['id'].toString(): a['name'].toString()}, onChanged: (v) => setState(() => _accountId = v)),
-        DropdownInput<String>(key: ValueKey('cat-$_flow'), label: 'Category (optional)', value: _categoryId, required: false, items: {for (final c in cats) c['id'].toString(): c['name'].toString()}, onChanged: (v) => setState(() => _categoryId = v)),
+        DropdownInput<String>(key: ValueKey('cat-$_flow'), label: 'Category (optional)', value: _categoryId, required: false, items: {for (final c in cats) c['id'].toString(): categoryLabel(c)}, onChanged: (v) => setState(() => _categoryId = v)),
         DateInput(label: 'First date', value: _start, onChanged: (d) => setState(() => _start = d ?? _start)),
+        if (_offersAutoDebit && _flow == 'EXPENSE')
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.autorenew),
+            title: const Text('Auto debit'),
+            subtitle: const Text('The bank takes this by itself (EMI, chit, SIP, standing instruction). Finverse adds it to Money on the due date, so you don’t have to mark it paid. If the bank SMS also comes, it is matched with this bill and counted only once.'),
+            value: _autoDebit,
+            onChanged: (v) => setState(() => _autoDebit = v),
+          ),
         DateInput(label: 'End date (optional)', value: _end, required: false, onChanged: (d) => setState(() => _end = d)),
         if (_isEdit) SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Active'), value: _active, onChanged: (v) => setState(() => _active = v)),
         SaveButton(busy: _busy, onPressed: _save, label: _isEdit ? 'Save changes' : 'Add'),

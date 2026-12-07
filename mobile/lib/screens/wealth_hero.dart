@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -158,7 +160,8 @@ class _WealthHeroState extends State<WealthHero> {
   }
 }
 
-/// What you own as one strip: tap a part to read it.
+/// What you own as a ring, with a list of every kind below. Tap a slice
+/// or a row to read it in the middle; tap again for the total.
 class AllocationStrip extends StatefulWidget {
   const AllocationStrip({super.key, required this.parts});
 
@@ -170,68 +173,167 @@ class AllocationStrip extends StatefulWidget {
 }
 
 class _AllocationStripState extends State<AllocationStrip> {
-  int _picked = 0;
+  int? _picked;
+
+  void _pick(int k) => setState(() => _picked = _picked == k ? null : k);
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final look = Look.of(context);
     final parts = widget.parts;
-    final i = _picked.clamp(0, parts.length - 1);
-    final p = parts[i];
+    final picked = _picked != null && _picked! < parts.length ? _picked : null;
     final total = parts.fold<double>(0, (s, x) => s + x.value);
-    return Column(children: [
-      SizedBox(
-        height: 60,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            // Small parts stay wide enough to tap.
-            const gap = 4.0, least = 24.0;
-            final room = box.maxWidth - gap * (parts.length - 1);
-            final raw = [for (final x in parts) total <= 0 ? 1 / parts.length : x.value / total];
-            final least01 = (least / room).clamp(0.0, 1 / parts.length);
-            final lifted = [for (final r in raw) r < least01 ? least01 : r];
-            final sum = lifted.fold<double>(0, (a, b) => a + b);
-            return Row(children: [
-              for (final (k, x) in parts.indexed) ...[
-                if (k > 0) const SizedBox(width: gap),
-                Pressable(
-                  label: '${x.name}, ${percent(x.share, digits: 0)}',
-                  onTap: () => setState(() => _picked = k),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: room * lifted[k] / sum,
-                    margin: EdgeInsets.symmetric(vertical: k == i ? 0 : 7),
-                    decoration: BoxDecoration(
-                      color: blockColors[k % blockColors.length].$1,
-                      borderRadius: BorderRadius.circular(14),
-                      border: k == i ? Border.all(color: look.ink, width: 3) : null,
+    final shares = [for (final x in parts) total <= 0 ? 1 / parts.length : x.value / total];
+    Color colorOf(int k) => blockColors[k % blockColors.length].$1;
+    String m(double v) => state.money.compact(v, hidden: state.hideAmounts);
+    final centre = picked == null
+        ? (title: 'Total', value: m(total), note: parts.length == 1 ? '1 kind' : '${parts.length} kinds')
+        : (title: parts[picked].name, value: m(parts[picked].value), note: percent(shares[picked] * 100, digits: 0));
+
+    return Block(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      child: Column(children: [
+        LayoutBuilder(builder: (context, box) {
+          final size = box.maxWidth.clamp(0.0, 230.0);
+          return SizedBox.square(
+            dimension: size,
+            child: GestureDetector(
+              onTapUp: (d) {
+                final k = _AllocationPainter.hit(d.localPosition, Size.square(size), shares);
+                if (k != null) _pick(k);
+              },
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: Duration(milliseconds: reduceMotion(context) ? 0 : 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, t, child) => CustomPaint(
+                  painter: _AllocationPainter(shares: shares, colors: [for (var k = 0; k < parts.length; k++) colorOf(k)], picked: picked, progress: t, track: look.track),
+                  child: child,
+                ),
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(size * 0.24),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(centre.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: look.mute)),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(centre.value, style: figure(26, color: look.ink))),
+                        Text(centre.note, style: TextStyle(fontSize: 13, color: look.mute, fontWeight: FontWeight.w600)),
+                      ]),
                     ),
                   ),
                 ),
-              ],
-            ]);
-          },
-        ),
-      ),
-      const SizedBox(height: 10),
-      Block(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        child: Row(children: [
-          Container(width: 14, height: 14, decoration: BoxDecoration(color: blockColors[i % blockColors.length].$1, shape: BoxShape.circle)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              Text(p.note, style: TextStyle(fontSize: 14, color: look.mute)),
-            ]),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 16),
+        for (final (k, x) in parts.indexed)
+          Pressable(
+            label: '${x.name}, ${m(x.value)}, ${percent(shares[k] * 100, digits: 0)} of what you own. ${x.note}',
+            onTap: () => _pick(k),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              decoration: BoxDecoration(
+                color: picked == k ? colorOf(k).withValues(alpha: 0.12) : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(children: [
+                Row(children: [
+                  Container(width: 12, height: 12, decoration: BoxDecoration(color: colorOf(k), borderRadius: BorderRadius.circular(4))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: x.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        TextSpan(text: '  ${x.note}', style: TextStyle(fontSize: 13, color: look.mute)),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ),
+                  Text(m(x.value), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  SizedBox(
+                    width: 48,
+                    child: Text(percent(shares[k] * 100, digits: 0), textAlign: TextAlign.right, style: TextStyle(fontSize: 14, color: look.mute, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(left: 22),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(value: shares[k], minHeight: 4, color: colorOf(k), backgroundColor: look.track),
+                  ),
+                ),
+              ]),
+            ),
           ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(state.money.compact(p.value, hidden: state.hideAmounts), style: figure(24, color: look.ink)),
-            Text('${percent(p.share, digits: 0)} of the total', style: TextStyle(fontSize: 13, color: look.mute)),
-          ]),
-        ]),
-      ),
-    ]);
+      ]),
+    );
   }
+}
+
+/// The ring: one arc per kind, with a small gap between them; the chosen
+/// one is drawn thicker.
+class _AllocationPainter extends CustomPainter {
+  _AllocationPainter({required this.shares, required this.colors, required this.picked, required this.progress, required this.track});
+  final List<double> shares;
+  final List<Color> colors;
+  final int? picked;
+  final double progress;
+  final Color track;
+
+  static const _start = -math.pi / 2;
+
+  /// Which slice a tap at [p] landed on (null for the middle or outside).
+  static int? hit(Offset p, Size size, List<double> shares) {
+    final c = size.center(Offset.zero);
+    final d = p - c;
+    final r = size.shortestSide / 2;
+    if (d.distance < r * 0.55 || d.distance > r * 1.05) return null;
+    var a = math.atan2(d.dy, d.dx) - _start;
+    while (a < 0) {
+      a += 2 * math.pi;
+    }
+    var at = 0.0;
+    for (final (k, s) in shares.indexed) {
+      at += s * 2 * math.pi;
+      if (a <= at) return k;
+    }
+    return shares.length - 1;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.shortestSide / 2;
+    final thick = r * 0.2;
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: r - thick * 0.75);
+    canvas.drawArc(rect, 0, 2 * math.pi, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = thick
+      ..color = track);
+    // A gap of about 2 px between slices (none for a single slice).
+    final gap = shares.length > 1 ? 2.5 / rect.width * 2 : 0.0;
+    var at = _start;
+    final sweepAll = 2 * math.pi * progress;
+    for (final (k, s) in shares.indexed) {
+      final full = s * 2 * math.pi;
+      final sweep = math.min(full, math.max(0.0, _start + sweepAll - at));
+      if (sweep > gap) {
+        canvas.drawArc(rect, at + gap / 2, sweep - gap, false, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = k == picked ? thick * 1.45 : thick
+          ..color = picked == null || picked == k ? colors[k] : colors[k].withValues(alpha: 0.35));
+      }
+      at += full;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AllocationPainter old) => old.progress != progress || old.picked != picked || old.shares != shares || old.track != track;
 }

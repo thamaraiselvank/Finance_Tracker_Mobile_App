@@ -136,8 +136,17 @@ class _ImpulseJailScreenState extends State<ImpulseJailScreen> {
                     Row(children: [
                       const BackButton(color: Colors.white),
                       Expanded(child: Text('Impulse Jail', style: figure(24, color: Colors.white))),
-                      const _Bars(size: 34, color: _jailMute),
+                      IconButton(
+                        tooltip: 'How Impulse Jail works',
+                        onPressed: () => showJailHelp(context),
+                        icon: const Icon(Icons.help_outline, color: _jailMute),
+                      ),
                     ]),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 12),
+                      child: Text('A waiting room for things you feel like buying. Wait first, then decide.',
+                          style: TextStyle(color: _jailMute, fontSize: 14, height: 1.3)),
+                    ),
                     const SizedBox(height: 14),
                     const Text('Kept by letting go', style: TextStyle(color: _jailMute, fontSize: 15)),
                     SizedBox(
@@ -155,7 +164,7 @@ class _ImpulseJailScreenState extends State<ImpulseJailScreen> {
                         if (bought > 0) '$bought bought',
                         if (waiting.isNotEmpty) '${waiting.length} waiting',
                         if (kept > 0 && hourly != null && !state.hideAmounts) 'that is ${workTime(kept, hourly, hoursPerWeek: hours)} of work',
-                      ].join(' · ').ifEmpty('Want something? Lock it up first. Most urges pass in a day.'),
+                      ].join(' · ').ifEmpty('Nothing locked up yet. Tap the button below to start.'),
                       style: const TextStyle(color: Colors.white, fontSize: 14),
                     ),
                   ]),
@@ -165,25 +174,7 @@ class _ImpulseJailScreenState extends State<ImpulseJailScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     if (d.items.isEmpty) ...[
                       const SizedBox(height: 24),
-                      Block(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('How it works', style: figure(20, color: look.ink)),
-                          const SizedBox(height: 10),
-                          for (final (n, line) in const [
-                            ('1', 'Saw something you want? Put it in jail instead of buying it now.'),
-                            ('2', 'Wait 24 hours, 3 days or a week. Finverse reminds you when time is up.'),
-                            ('3', 'Still want it? Buy it with a clear head. Changed your mind? Let it go and the money counts as kept.'),
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                CircleAvatar(radius: 12, backgroundColor: jailColor, child: Text(n, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
-                                const SizedBox(width: 10),
-                                Expanded(child: Text(line, style: const TextStyle(fontSize: 15, height: 1.35))),
-                              ]),
-                            ),
-                        ]),
-                      ),
+                      const Block(child: JailSteps()),
                     ],
                     if (waiting.isNotEmpty) const SectionHeader('Waiting'),
                     for (final i in waiting)
@@ -249,6 +240,57 @@ class _ImpulseJailScreenState extends State<ImpulseJailScreen> {
         ),
       );
 }
+
+/// The three steps, in plain words.
+class JailSteps extends StatelessWidget {
+  const JailSteps({super.key});
+
+  static const steps = [
+    ('1', Icons.lock_outline, 'Lock it up', 'Saw something you want, like new shoes or a gadget? Instead of buying it now, add it here with its price.'),
+    ('2', Icons.hourglass_bottom, 'Wait', 'Pick 24 hours, 3 days or a week. Finverse reminds you when the time is up. Nothing is paid or blocked.'),
+    ('3', Icons.how_to_reg_outlined, 'Decide', 'Still want it? Buy it with a clear head. Changed your mind? Tap “Let it go” and the price counts as money you kept.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('How it works', style: figure(20, color: look.ink)),
+      const SizedBox(height: 4),
+      Text('Most “I want it now” feelings fade within a day. A short wait saves money without saying no to everything.',
+          style: TextStyle(fontSize: 14, color: look.mute, height: 1.35)),
+      const SizedBox(height: 14),
+      for (final (n, icon, title, line) in steps)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: jailColor,
+              child: Icon(icon, size: 17, color: Colors.white, semanticLabel: 'Step $n'),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                Text(line, style: const TextStyle(fontSize: 14, height: 1.35)),
+              ]),
+            ),
+          ]),
+        ),
+      Text('“Kept” is a running total of what you chose not to buy. It is not moved anywhere: it simply stayed in your account.',
+          style: TextStyle(fontSize: 13, color: look.mute, height: 1.35)),
+    ]);
+  }
+}
+
+Future<void> showJailHelp(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const SingleChildScrollView(padding: EdgeInsets.fromLTRB(20, 0, 20, 28), child: JailSteps()),
+    );
 
 extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;
@@ -478,7 +520,7 @@ class JailCard extends StatelessWidget {
             ? '$waiting waiting · ${state.money.compact(kept, hidden: state.hideAmounts)} kept'
             : kept > 0
                 ? '${state.money.compact(kept, hidden: state.hideAmounts)} kept by letting go'
-                : 'Want something? Lock it up for a day first.';
+                : 'Want something? Make it wait a day before you buy.';
     return Block(
       color: jailColor,
       label: 'Impulse Jail. $note',

@@ -54,7 +54,7 @@ void main() {
         sms(swiggy()),
         sms('123456 is your OTP for txn of Rs 99 at X on card ending 9012', at: t0.add(const Duration(minutes: 1))),
       ]);
-      expect(result, {'read': 2, 'added': 1, 'auto_added': 0, 'auto_ignored': 0, 'duplicates': 0, 'skipped': 1, 'restored': 0, 'ids': hasLength(1)});
+      expect(result, {'read': 2, 'added': 1, 'auto_added': 0, 'auto_ignored': 0, 'duplicates': 0, 'skipped': 1, 'restored': 0, 'bills': 0, 'ids': hasLength(1)});
       expect(await capture.pendingCount(), 1);
       expect(await transactions.list(), isEmpty);
       expect(await balanceOf(id), 1000);

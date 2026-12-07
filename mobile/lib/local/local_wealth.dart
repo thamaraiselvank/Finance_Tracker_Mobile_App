@@ -10,6 +10,7 @@ import '../services/errors.dart';
 import '../services/services.dart';
 import 'debt_math.dart' show addMonths;
 import 'local_db.dart';
+import 'bill_match.dart';
 import 'local_money.dart' show localUserId, applyToBalance;
 import 'py_round.dart';
 import 'validate.dart';
@@ -362,6 +363,8 @@ class LocalAssetsService implements AssetsService {
       for (final o in schedules.scheduleOccurrences(start: from, end: today)) {
         if (o['schedule_id'] != s['id'] || o['status'] == 'received') continue;
         final date = DateTime.parse(o['occurrence_date'] as String);
+        // Deleted by the user: not added again.
+        if (_db.queryOne('SELECT id FROM transactions WHERE scheduled_cashflow_id = ? AND scheduled_occurrence_date = ?', [s['id'], dateOnly(date)]) != null) continue;
         try {
           await schedules.completeOccurrence(s['id'] as String, date, actualAmount: fromMinor(s['amount_minor'] as int), actualDate: date);
           added++;
@@ -567,14 +570,49 @@ class LocalSchedulesService implements SchedulesService {
     LEFT JOIN insurance_policies p ON p.id = s.insurance_policy_id''';
 
   @override
-  Future<List<Json>> list() async =>
-      _db.query('$_select ORDER BY s.is_active DESC, s.start_date, s.description').map(_scheduleOut).toList();
+  Future<List<Json>> list() async {
+    recordAutoDebits();
+    return _db.query('$_select ORDER BY s.is_active DESC, s.start_date, s.description').map(_scheduleOut).toList();
+  }
+
+  /// Adds every due payment of bills on auto debit that is not in Money
+  /// yet: from the day auto debit was switched on (at most a year back) up
+  /// to today. A payment already captured from a bank SMS is used instead
+  /// of adding a second one; one the user deleted is not added again.
+  int recordAutoDebits() {
+    final today = _todayDate;
+    final due = _db.query('''
+      SELECT s.* FROM scheduled_cashflows s JOIN accounts a ON a.id = s.account_id AND a.is_active = 1
+      WHERE s.is_active = 1 AND s.flow_type = 'EXPENSE' AND s.auto_debit_since IS NOT NULL AND s.start_date <= ?''', [dateOnly(today)]);
+    if (due.isEmpty) return 0;
+    var added = 0;
+    _db.transaction(() {
+      for (final s in due) {
+        var from = DateTime.parse(s['auto_debit_since'] as String);
+        final earliest = today.subtract(const Duration(days: 366));
+        if (from.isBefore(earliest)) from = earliest;
+        final r = Recurrence.of(_scheduleOut(s));
+        for (var i = r.indexOnOrBefore(from); !r.at(i).isAfter(today); i++) {
+          final date = r.at(i);
+          if (date.isBefore(from) || (r.end != null && date.isAfter(r.end!))) continue;
+          final any = _db.queryOne('SELECT id FROM transactions WHERE scheduled_cashflow_id = ? AND scheduled_occurrence_date = ?', [s['id'], dateOnly(date)]);
+          if (any != null) continue;
+          _record(s, date, amountMinor: s['amount_minor'] as int, paid: date);
+          added++;
+        }
+      }
+    });
+    return added;
+  }
 
   /// Every due date in the range, marked paid/received (a transaction was
   /// recorded for it), overdue or upcoming.
   @override
-  Future<List<Json>> occurrences({required DateTime start, required DateTime end}) async =>
-      scheduleOccurrences(start: start, end: end);
+  Future<List<Json>> occurrences({required DateTime start, required DateTime end}) async {
+    recordAutoDebits();
+    final auto = {for (final r in _db.query('SELECT id FROM scheduled_cashflows WHERE auto_debit_since IS NOT NULL')) r['id']};
+    return [for (final o in scheduleOccurrences(start: start, end: end)) {...o, 'auto_debit': auto.contains(o['schedule_id'])}];
+  }
 
   List<Json> scheduleOccurrences({DateTime? start, DateTime? end}) {
     final today = _todayDate;
@@ -610,11 +648,11 @@ class LocalSchedulesService implements SchedulesService {
     final ts = nowTimestamp();
     _db.execute('''
       INSERT INTO scheduled_cashflows (id, account_id, category_id, asset_id, description, flow_type, source_type, amount_minor,
-        amount_is_estimate, frequency, interval_count, start_date, end_date, debt_id, insurance_policy_id, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', [
+        amount_is_estimate, frequency, interval_count, start_date, end_date, debt_id, insurance_policy_id, auto_debit_since, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', [
       newId(), v['account_id'], v['category_id'], v['asset_id'], v['description'], v['flow_type'], v['source_type'],
       toMinor(v['amount'] as double), (v['amount_is_estimate'] as bool) ? 1 : 0, v['frequency'], v['interval_count'],
-      v['start_date'], v['end_date'], v['debt_id'], v['insurance_policy_id'], ts, ts,
+      v['start_date'], v['end_date'], v['debt_id'], v['insurance_policy_id'], _autoDebitSince(v, null), ts, ts,
     ]);
   }
 
@@ -625,7 +663,7 @@ class LocalSchedulesService implements SchedulesService {
     if (current == null) throw const NotFoundException('Scheduled cash flow not found.');
     const updatable = {
       'account_id', 'category_id', 'asset_id', 'description', 'flow_type', 'source_type', 'amount', 'amount_is_estimate',
-      'frequency', 'interval_count', 'start_date', 'end_date', 'is_active',
+      'frequency', 'interval_count', 'start_date', 'end_date', 'is_active', 'auto_debit',
     };
     final given = {for (final e in changes.entries) if (updatable.contains(e.key)) e.key: e.value};
     if (given.isEmpty) return;
@@ -647,6 +685,10 @@ class LocalSchedulesService implements SchedulesService {
     }
     for (final key in const ['description', 'flow_type', 'source_type', 'frequency']) {
       columns[key] = v[key];
+    }
+    columns.remove('auto_debit');
+    if (given.containsKey('auto_debit') || v['flow_type'] != 'EXPENSE') {
+      columns['auto_debit_since'] = _autoDebitSince(v, current['auto_debit_since'] as String?);
     }
     columns['updated_at'] = nowTimestamp();
     _db.execute('UPDATE scheduled_cashflows SET ${columns.keys.map((c) => '$c = ?').join(', ')} WHERE id = ?', [...columns.values, id]);
@@ -676,27 +718,40 @@ class LocalSchedulesService implements SchedulesService {
       final paid = DateTime(actualDate.year, actualDate.month, actualDate.day);
       if (paid.isAfter(_todayDate)) throw const ServiceException('A future date cannot be recorded as already paid or received.');
 
-      final amountMinor = toMinor(amount);
+      _record(s, occurrence, amountMinor: toMinor(amount), paid: paid);
+    });
+  }
+
+  /// Records one due date of [s] (inside a database transaction). For a
+  /// bill, a matching payment already captured from a bank SMS becomes this
+  /// payment instead of adding a second one.
+  void _record(Row s, DateTime occurrence, {required int amountMinor, required DateTime paid}) {
+    final recurrence = Recurrence.of(_scheduleOut(s));
+    freeDueDate(_db, s['id'] as String, occurrence);
+    final captured = s['flow_type'] == 'EXPENSE' ? findCapturedFor(_db, s, occurrence, amountMinor) : null;
+    if (captured != null) {
+      linkCapturedToBill(_db, captured, s, occurrence);
+    } else {
       _db.execute('''
         INSERT INTO transactions (id, account_id, category_id, type, amount_minor, date, description, scheduled_cashflow_id,
                                   scheduled_occurrence_date, source, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULE', ?)''', [
-        newId(), s['account_id'], s['category_id'], s['flow_type'], amountMinor, dateOnly(paid), s['description'], scheduleId,
+        newId(), s['account_id'], s['category_id'], s['flow_type'], amountMinor, dateOnly(paid), s['description'], s['id'],
         dateOnly(occurrence), nowTimestamp(),
       ]);
       applyToBalance(_db, s['account_id'] as String, s['flow_type'] as String, amountMinor);
+    }
 
-      if (s['insurance_policy_id'] != null) {
-        var index = recurrence.indexOnOrBefore(occurrence);
-        while (recurrence.at(index).isBefore(occurrence)) {
-          index++;
-        }
-        DateTime? next = recurrence.at(index + 1);
-        if (recurrence.end != null && next.isAfter(recurrence.end!)) next = null;
-        _db.execute("UPDATE insurance_policies SET last_payment_date = ?, next_payment_date = ?, payment_status = 'PAID', updated_at = ? WHERE id = ?",
-            [dateOnly(paid), next == null ? null : dateOnly(next), nowTimestamp(), s['insurance_policy_id']]);
+    if (s['insurance_policy_id'] != null) {
+      var index = recurrence.indexOnOrBefore(occurrence);
+      while (recurrence.at(index).isBefore(occurrence)) {
+        index++;
       }
-    });
+      DateTime? next = recurrence.at(index + 1);
+      if (recurrence.end != null && next.isAfter(recurrence.end!)) next = null;
+      _db.execute("UPDATE insurance_policies SET last_payment_date = ?, next_payment_date = ?, payment_status = 'PAID', updated_at = ? WHERE id = ?",
+          [dateOnly(paid), next == null ? null : dateOnly(next), nowTimestamp(), s['insurance_policy_id']]);
+    }
   }
 
   /// ScheduleFields: same rules and messages as the backend model.
@@ -731,6 +786,7 @@ class LocalSchedulesService implements SchedulesService {
       'end_date': end,
       'debt_id': readId(i, 'debt_id'),
       'insurance_policy_id': readId(i, 'insurance_policy_id'),
+      'auto_debit': readBool(i, 'auto_debit') ?? false,
     };
     if (end != null && end.compareTo(start) < 0) throw const ServiceException('End date must be on or after the start date.');
     if (!(flow == 'INCOME' ? _incomeSources : _expenseSources).contains(source)) {
@@ -770,6 +826,13 @@ class LocalSchedulesService implements SchedulesService {
     }
   }
 
+  /// Auto debit is for payments only. Switching it on starts from today
+  /// (earlier due dates are not added); keeping it on keeps the first day.
+  String? _autoDebitSince(Map<String, dynamic> v, String? before) {
+    if (v['flow_type'] != 'EXPENSE' || v['auto_debit'] != true) return null;
+    return before ?? dateOnly(_todayDate);
+  }
+
   String? _defaultCategory(String name) =>
       _db.queryOne("SELECT id FROM categories WHERE type = 'EXPENSE' AND LOWER(name) = LOWER(?) ORDER BY is_system DESC LIMIT 1", [name])?['id']
           as String?;
@@ -793,6 +856,8 @@ class LocalSchedulesService implements SchedulesService {
         'liability_id': null,
         'debt_id': s['debt_id'],
         'insurance_policy_id': s['insurance_policy_id'],
+        'auto_debit': s['auto_debit_since'] != null,
+        'auto_debit_since': s['auto_debit_since'],
         'category_name': s['category_name'],
         'account_name': s['account_name'],
         'asset_name': s['asset_name'],

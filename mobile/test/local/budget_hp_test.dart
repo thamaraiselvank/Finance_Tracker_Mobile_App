@@ -49,7 +49,7 @@ void main() {
 
     testWidgets('healthy: today\'s damage', (t) async {
       await show(t, BudgetHp(pace: pace([spend('2026-12-02', 3000), spend('2026-12-10', 250)], 10000), refill: refill));
-      expect(find.bySemanticsLabel(RegExp(r'^Budget HP 68 out of 100\. −₹250 today')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Budget health: 68 percent of your monthly limit left\. ₹6,750 of ₹10,000 left\. Full again on 1 Jan')), findsOneWidget);
     });
 
     testWidgets('low and knocked out', (t) async {
@@ -57,8 +57,8 @@ void main() {
         BudgetHp(pace: pace([spend('2026-12-02', 8500)], 10000), refill: refill),
         BudgetHp(pace: pace([spend('2026-12-02', 10500)], 10000), refill: refill),
       ]));
-      expect(find.bySemanticsLabel('Budget HP 15 out of 100. Low HP! Go easy until 1 Jan'), findsOneWidget);
-      expect(find.bySemanticsLabel('Budget HP 0 out of 100. K.O. HP refills on 1 Jan'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Budget health: 15 percent .* left · go easy\.')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Budget health: 0 percent .*Limit used up\. Full again on 1 Jan')), findsOneWidget);
     });
   });
 

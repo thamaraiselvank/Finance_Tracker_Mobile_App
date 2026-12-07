@@ -4,8 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../core/achievements.dart';
 import '../core/app_state.dart';
-import '../core/format.dart';
-import '../core/month_math.dart' show suggestedLimit;
 import '../core/theme.dart';
 import '../core/ui_prefs.dart';
 import '../services/services.dart';
@@ -23,8 +21,7 @@ Color levelColor(int level, Look look) => switch (level) { 1 => _bronze, 2 => _s
 Future<List<Json>> loadBadges(BuildContext context) {
   final prefs = context.read<UiPrefs?>();
   final user = context.read<AppState>().user;
-  final limit = prefs?.spendLimit ??
-      suggestedLimit(monthlyIncome: toDouble(user?['monthly_income']), targetSavingsRate: toDouble(user?['target_savings_rate']));
+  final limit = limitFrom(prefs, user);
   return context.services.badges!.list(streak: prefs?.streak ?? 0, monthlyLimit: limit);
 }
 

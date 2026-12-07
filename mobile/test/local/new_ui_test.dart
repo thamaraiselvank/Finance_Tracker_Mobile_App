@@ -335,7 +335,7 @@ void main() {
       await t.pumpAndSettle();
       expect(await s.capture!.pendingCount(), 1);
       expect(find.text('Shop0'), findsOneWidget);
-      await t.tap(find.byTooltip('See as a list'));
+      await t.tap(find.widgetWithText(TextButton, 'List'));
       await t.pumpAndSettle();
       expect(find.text('1 to review'), findsOneWidget);
       expect(t.takeException(), isNull);

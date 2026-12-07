@@ -164,7 +164,7 @@ void main() {
         ),
       ));
       expect(find.text('1 ready for your decision'), findsOneWidget);
-      expect(find.text('Want something? Lock it up for a day first.'), findsOneWidget);
+      expect(find.text('Want something? Make it wait a day before you buy.'), findsOneWidget);
     });
   });
 }

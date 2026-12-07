@@ -67,7 +67,7 @@ that chooses between `remoteServices(ApiClient())` (cloud) and
 |---|---|
 | `core/` | `app_state.dart` (profile, theme, hide amounts; `isLocal` means no sign-in), `app_lock.dart` (fingerprint/PIN gate wrapping the whole navigator), `pro.dart` (`ProStatus`, `FreeLimits`, lock screens), `format.dart` (₹ lakh/crore), `api_client.dart` (cloud only) |
 | `services/` | Interfaces + `remote/` implementations (cloud) |
-| `local/` | Offline implementations: `local_db.dart` (SQLite3MultipleCiphers, key in Android Keystore), `schema.dart` (migrations; **current schema v8**: v8 = `impulse_items` for Impulse Jail), `local_money.dart`, `local_planning.dart`, `local_plans.dart`, `local_wealth.dart`, `local_capture.dart` (review inbox), `local_import.dart`, `local_backup.dart`, `local_insights.dart` (InsightEngine), Dart ports of backend maths (`finance_math`, `debt_math`, `tax_estimator`, `health_engine`, `assessment`, `py_round` = Python-compatible rounding) |
+| `local/` | Offline implementations: `local_db.dart` (SQLite3MultipleCiphers, key in Android Keystore), `schema.dart` (migrations; **current schema v9**: v8 = `impulse_items` for Impulse Jail; v9 = `categories.is_hidden`, `scheduled_cashflows.auto_debit_since`), `local_money.dart`, `local_planning.dart`, `local_plans.dart`, `local_wealth.dart`, `local_capture.dart` (review inbox), `local_import.dart`, `local_backup.dart`, `local_insights.dart` (InsightEngine), Dart ports of backend maths (`finance_math`, `debt_math`, `tax_estimator`, `health_engine`, `assessment`, `py_round` = Python-compatible rounding) |
 | `capture/` | `sms_parser.dart`, `receipt_parser.dart` (OCR'd screenshots), `rules.dart` (learning rules), `categorizer.dart`, `sms_sync.dart`, `app_capture.dart` (notification sync, Share to Finverse, ML Kit OCR) |
 | `import/` | Statement and holdings import: CSV / xlsx / HTML-xls / PDF (pdfrx + ML Kit OCR for scanned pages) |
 | `backup/` | Encrypted backup file (ChaCha20 SQLite, PBKDF2 600k), Google Drive appDataFolder, auto backup |
@@ -133,7 +133,14 @@ Habit features (Dec 2026, all rule-based): **spending calendar** (`core/heatmap.
 free 3 at a time), **Badges** (`core/achievements.dart`, `BadgesService`/`local_badges.dart`, levels
 kept in `app_settings`, `achievements_screen.dart`), **Budget HP** (`MonthPace.hp`, `BudgetHp` in
 `home_hero.dart`, switch `UiPrefs.hpLook`). Doors: Home cards and Plan → Tools.
-Build Finverse UI with a higher `--build-number` each time (last: 4).
+Phone-test round (Dec 2026): Budget HP shown as "Budget health" with ₹ left; limit sheet offers
+income − savings / full income (savings already paid as bills) / own amount (`UiPrefs.keepSavingsAside`,
+`limitFrom`); transactions keep a time (`occurred_at`), Notes box only when a payment already has one;
+bills can be **auto debit** and bills ↔ bank SMS are matched so a payment counts once
+(`local/bill_match.dart`, tests `test/local/bill_match_test.dart`; deleted bill payments are kept as IGNORED);
+categories can have an emoji and built-in ones can be hidden (`pickable`, `categoryLabel`); inbox opens as a
+list with a List / Cards switch; Wealth allocation is a donut with a legend; Impulse Jail explains itself.
+Build Finverse UI with a higher `--build-number` each time (last: 5).
 Merge only when the user asks.
 
 Run `git log --stat` for the details. The commit messages describe each feature.

@@ -56,8 +56,16 @@ abstract class CategoriesService {
   // checked by the screens; names must be new within their type.
 
   /// Adds a spending ('EXPENSE') or income ('INCOME') category; its id.
-  Future<String> create({required String name, required String type, required String color});
-  Future<void> update(String id, {required String name, required String color});
+  /// [emoji] is optional: one emoji shown with the name.
+  Future<String> create({required String name, required String type, required String color, String? emoji});
+  Future<void> update(String id, {required String name, required String color, String? emoji});
+
+  /// Hides a category from the lists to choose from (its payments keep it).
+  /// `is_hidden` in [list].
+  Future<void> setHidden(String id, bool hidden);
+
+  /// Hides or shows every built-in category of a type ('EXPENSE' / 'INCOME').
+  Future<void> setBuiltInHidden(String type, bool hidden);
 
   /// Deletes a custom category. Its payments, rules and bills move to Other
   /// Expenses / Other Income.

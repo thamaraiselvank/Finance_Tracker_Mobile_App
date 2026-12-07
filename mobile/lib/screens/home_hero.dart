@@ -16,11 +16,7 @@ import 'story_screen.dart';
 
 /// The user's monthly limit: their own choice, else what their income and
 /// savings target leave.
-double? monthlyLimit(BuildContext context) {
-  final state = context.watch<AppState>();
-  return context.watch<UiPrefs?>()?.spendLimit ??
-      suggestedLimit(monthlyIncome: toDouble(state.user?['monthly_income']), targetSavingsRate: toDouble(state.user?['target_savings_rate']));
-}
+double? monthlyLimit(BuildContext context) => limitFrom(context.watch<UiPrefs?>(), context.watch<AppState>().user);
 
 /// Top of Home: what is safe to spend today, and the month as bars to drag
 /// along.
@@ -144,7 +140,7 @@ class _SpendHeroState extends State<SpendHero> {
         ),
         if (pace.limit != null && (context.watch<UiPrefs?>()?.hpLook ?? false)) ...[
           const SizedBox(height: 14),
-          BudgetHp(pace: pace, refill: DateTime(now.year, now.month + 1)),
+          Pressable(onTap: () => showLimitSheet(context, pace), label: 'Budget health. Tap to see how it is worked out', child: BudgetHp(pace: pace, refill: DateTime(now.year, now.month + 1))),
         ],
         const SizedBox(height: 14),
         ScrubBars(heights: heights, colors: colors, selected: selected, onSelect: (i) => setState(() => _picked = i), semantics: '$dayName, $dayNote'),
@@ -165,8 +161,9 @@ class _SpendHeroState extends State<SpendHero> {
 
 const hpGreen = Color(0xFF5EE08F);
 
-/// The month's limit as a game health bar: spending takes HP away, the
-/// next month fills it up again.
+/// How much of the month's limit is left, as a health bar: it drops as you
+/// spend (bills still to come are taken off already) and is full again on
+/// the 1st.
 class BudgetHp extends StatelessWidget {
   const BudgetHp({super.key, required this.pace, required this.refill, this.segments = 20});
   final MonthPace pace;
@@ -180,26 +177,26 @@ class BudgetHp extends StatelessWidget {
     final hp = pace.hp ?? 0;
     final color = hp > 50 ? hpGreen : (hp > 20 ? Look.sun : Look.coral);
     final day = DateFormat('d MMM').format(refill);
-    final hit = pace.spentToday;
+    String m(double v) => state.money.format(v, hidden: state.hideAmounts);
+    final left = pace.left ?? 0, limit = pace.limit ?? 0;
     final String note = hp == 0
-        ? 'K.O. HP refills on $day'
-        : hp <= 20
-            ? 'Low HP! Go easy until $day'
-            : hit > 0
-                ? '−${state.money.format(hit, hidden: state.hideAmounts)} today'
-                : 'Refills on $day';
+        ? 'Limit used up. Full again on $day'
+        : '${m(left)} of ${m(limit)} left${hp <= 20 ? ' · go easy' : ''}';
+    final String small = hp == 0
+        ? 'Spending from here goes over your monthly limit'
+        : [
+            if (pace.billsDue > 0) 'Bills still to come are already taken off',
+            'Full again on $day',
+          ].join(' · ');
     return Semantics(
-      label: 'Budget HP $hp out of 100. $note',
+      label: 'Budget health: $hp percent of your monthly limit left. $note. $small',
       excludeSemantics: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(hp == 0 ? Icons.heart_broken : Icons.favorite, size: 18, color: color),
           const SizedBox(width: 6),
-          Text('HP', style: TextStyle(color: look.heroMute, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1)),
-          const SizedBox(width: 6),
-          Text('$hp', style: figure(18, color: color)),
-          Text(' / 100', style: TextStyle(color: look.heroMute, fontSize: 13)),
-          const SizedBox(width: 10),
+          const Text('Budget health', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(note,
                 textAlign: TextAlign.right,
@@ -209,27 +206,35 @@ class BudgetHp extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 8),
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 1, end: hp / 100),
-          duration: Duration(milliseconds: reduceMotion(context) ? 0 : 900),
-          curve: Curves.easeOutCubic,
-          builder: (_, v, _) => Row(children: [
-            for (var i = 0; i < segments; i++)
-              Expanded(
-                child: Container(
-                  height: 12,
-                  margin: EdgeInsets.only(right: i == segments - 1 ? 0 : 3),
-                  decoration: BoxDecoration(
-                    color: (i + 0.5) / segments <= v ? color : look.heroSoft,
-                    borderRadius: BorderRadius.horizontal(
-                      left: Radius.circular(i == 0 ? 6 : 2),
-                      right: Radius.circular(i == segments - 1 ? 6 : 2),
+        Row(children: [
+          Expanded(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 1, end: hp / 100),
+              duration: Duration(milliseconds: reduceMotion(context) ? 0 : 900),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, _) => Row(children: [
+                for (var i = 0; i < segments; i++)
+                  Expanded(
+                    child: Container(
+                      height: 12,
+                      margin: EdgeInsets.only(right: i == segments - 1 ? 0 : 3),
+                      decoration: BoxDecoration(
+                        color: (i + 0.5) / segments <= v ? color : look.heroSoft,
+                        borderRadius: BorderRadius.horizontal(
+                          left: Radius.circular(i == 0 ? 6 : 2),
+                          right: Radius.circular(i == segments - 1 ? 6 : 2),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-          ]),
-        ),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text('$hp%', style: figure(18, color: color)),
+        ]),
+        const SizedBox(height: 6),
+        Text(small, maxLines: 2, style: TextStyle(color: look.heroMute, fontSize: 12)),
       ]),
     );
   }
@@ -253,8 +258,15 @@ class _LimitSheet extends StatefulWidget {
 }
 
 class _LimitSheetState extends State<_LimitSheet> {
-  late final TextEditingController _limit = TextEditingController(text: widget.pace.limit?.toStringAsFixed(0) ?? '');
+  late final TextEditingController _limit = TextEditingController(text: context.read<UiPrefs?>()?.spendLimit?.toStringAsFixed(0) ?? '');
   final _form = GlobalKey<FormState>();
+
+  /// 'save' (income − savings), 'full' (all income) or 'own' (typed amount).
+  late String _mode = context.read<UiPrefs?>()?.spendLimit != null || _income <= 0
+      ? 'own'
+      : (context.read<UiPrefs?>()?.keepSavingsAside == false ? 'full' : 'save');
+
+  double get _income => toDouble(context.read<AppState>().user?['monthly_income']);
 
   @override
   void dispose() {
@@ -262,9 +274,16 @@ class _LimitSheetState extends State<_LimitSheet> {
     super.dispose();
   }
 
-  Future<void> _save(double? value) async {
+  Future<void> _save() async {
+    if (_mode == 'own' && !_form.currentState!.validate()) return;
+    final prefs = context.read<UiPrefs?>();
     try {
-      await context.read<UiPrefs?>()?.setSpendLimit(value);
+      if (_mode == 'own') {
+        await prefs?.setSpendLimit(parseAmount(_limit));
+      } else {
+        await prefs?.setSpendLimit(null);
+        await prefs?.setKeepSavingsAside(_mode == 'save');
+      }
     } catch (_) {
       if (mounted) context.showSnack('Could not save the limit. Please try again.', error: true);
       return;
@@ -276,14 +295,27 @@ class _LimitSheetState extends State<_LimitSheet> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final theme = Theme.of(context);
+    final look = Look.of(context);
     final pace = widget.pace;
     String m(double v) => state.money.format(v, hidden: state.hideAmounts);
+    final income = toDouble(state.user?['monthly_income']);
+    final rate = toDouble(state.user?['target_savings_rate']).clamp(0, 90).toDouble();
+    final saving = income * rate / 100;
     Widget row(String label, String value, {bool strong = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
             Expanded(child: Text(label, style: TextStyle(fontWeight: strong ? FontWeight.w700 : null))),
             Text(value, style: TextStyle(fontWeight: strong ? FontWeight.w700 : FontWeight.w600)),
           ]),
+        );
+    Widget choice(String value, String title, String amount, String note) => RadioListTile<String>(
+          value: value,
+          contentPadding: EdgeInsets.zero,
+          title: Row(children: [
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700))),
+            Text(amount, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+          subtitle: Text(note, style: TextStyle(color: look.mute, height: 1.3)),
         );
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
@@ -304,24 +336,41 @@ class _LimitSheetState extends State<_LimitSheet> {
                 row(pace.left! < 0 ? 'Over the limit by' : 'Left for ${pace.daysLeft} day${pace.daysLeft == 1 ? '' : 's'}', m(pace.left!.abs()), strong: true),
                 if (pace.left! >= 0) row('Share for today', m(math.max(0, pace.perDay!))),
                 if (pace.left! >= 0 && pace.spentToday > 0) row('Spent today', '− ${m(pace.spentToday)}'),
+                if (pace.hp != null) ...[
+                  const Divider(),
+                  row('Budget health', '${pace.hp}% left'),
+                  Text('The health bar on Home is this “left” amount as a share of your limit. It drops as you spend and is full again on the 1st.',
+                      style: TextStyle(fontSize: 13, color: look.mute, height: 1.3)),
+                ],
               ]),
             ),
           const SizedBox(height: 18),
-          AmountField(controller: _limit, label: 'Monthly limit', prefix: state.money.symbol),
+          Text('Your monthly limit', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          RadioGroup<String>(
+            groupValue: _mode,
+            onChanged: (v) => setState(() => _mode = v ?? _mode),
+            child: Column(children: [
+              if (income > 0) ...[
+                choice('save', 'Income minus savings', m(income - saving),
+                    '${m(income)} income − ${rate.round()}% savings (${m(saving)}). Pick this when you move your savings yourself, outside your bills.'),
+                choice('full', 'My full income', m(income),
+                    'Pick this when your savings already go out as bills, like a gold chit, RD or SIP. Those bills are inside the limit, so the savings are not kept aside twice. Whatever is left at month end is extra savings.'),
+              ],
+              choice('own', 'My own amount', '', income > 0 ? 'Type any amount you like.' : 'Add your monthly income in Profile to get a suggestion.'),
+            ]),
+          ),
+          if (_mode == 'own') AmountField(controller: _limit, label: 'Monthly limit', prefix: state.money.symbol),
           if (context.watch<UiPrefs?>() case final prefs?)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.favorite_outline),
-              title: const Text('Budget HP'),
-              subtitle: const Text('Show the limit as a game health bar. Spending takes HP away; the 1st of the month fills it up.'),
+              title: const Text('Show budget health bar'),
+              subtitle: const Text('A bar on Home showing how much of this month’s limit is left. It drops as you spend and is full again on the 1st.'),
               value: prefs.hpLook,
               onChanged: prefs.setHpLook,
             ),
-          SaveButton(busy: false, label: 'Save limit', onPressed: () {
-            if (_form.currentState!.validate()) _save(parseAmount(_limit));
-          }),
-          if (context.watch<UiPrefs?>()?.spendLimit != null && toDouble(state.user?['monthly_income']) > 0)
-            TextButton(onPressed: () => _save(null), child: const Text('Use my income and savings target instead')),
+          SaveButton(busy: false, label: 'Save limit', onPressed: _save),
         ]),
       ),
     );

@@ -23,7 +23,7 @@ Future<void> openPage(BuildContext context, Widget page, {ProFeature? pro}) asyn
   dataVersion.value++;
 }
 
-Future<void> openInbox(BuildContext context) => openPage(context, const ReviewInboxScreen(cards: true));
+Future<void> openInbox(BuildContext context) => openPage(context, const ReviewInboxScreen());
 
 class TopActions extends StatelessWidget {
   const TopActions({super.key, this.onColour = false, this.soft});

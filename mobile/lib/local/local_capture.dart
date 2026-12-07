@@ -12,6 +12,7 @@ import '../capture/rules.dart';
 import '../capture/sms_parser.dart';
 import '../services/errors.dart';
 import '../services/services.dart';
+import 'bill_match.dart';
 import 'local_db.dart';
 import 'local_money.dart';
 import 'py_round.dart';
@@ -53,7 +54,7 @@ class LocalCaptureService implements CaptureService {
 
   @override
   Future<Json> ingest(List<CapturedMessage> messages, {bool restore = false}) async {
-    var duplicates = 0, skipped = 0, autoAdded = 0, autoIgnored = 0, restored = 0;
+    var duplicates = 0, skipped = 0, autoAdded = 0, autoIgnored = 0, restored = 0, bills = 0;
     final ids = <String>[];
     _db.transaction(() {
       for (final m in messages) {
@@ -82,22 +83,51 @@ class LocalCaptureService implements CaptureService {
           continue;
         }
 
+        // A bill already recorded by "Mark as paid" or auto debit: this
+        // message is the same payment, not a new one.
+        if (direction == 'OUT' && parsed.type == 'EXPENSE') {
+          final recorded = findRecordedBill(_db, amountMinor: amountMinor, paid: at.toLocal());
+          if (recorded != null) {
+            joinMessageToBill(_db, recorded,
+                parsed: parsed, body: m.body, source: m.source, dedupKey: dedupKey, at: at, seen: _seenEntry(m.source, parsed.bank));
+            duplicates++;
+            bills++;
+            continue;
+          }
+        }
+
         final keys = RuleKeys.of(text: m.body, merchant: parsed.merchant);
         final choice = _choose(keys, direction, parsed.type, m.body, parsed.merchant);
-        final accountId = _matchAccount(parsed.accountLast4) ?? _activeAccount(choice.accountId);
-        final status = choice.ignore ? 'IGNORED' : (choice.autoAdd && accountId != null ? 'CONFIRMED' : 'PENDING');
+        var accountId = _matchAccount(parsed.accountLast4) ?? _activeAccount(choice.accountId);
+        var status = choice.ignore ? 'IGNORED' : (choice.autoAdd && accountId != null ? 'CONFIRMED' : 'PENDING');
         final type = choice.ignore ? parsed.type : choice.type;
+        var categoryId = choice.categoryId, subcategoryId = choice.subcategoryId;
+        String? suggestSource = choice.source, suggestLabel = choice.label;
+        // A bill due around now with this amount: this is its payment.
+        final bill = !choice.ignore && type == 'EXPENSE' && direction == 'OUT' ? findOpenBill(_db, amountMinor: amountMinor, paid: at.toLocal()) : null;
+        if (bill != null) {
+          final s = bill.schedule;
+          if (s['category_id'] != null) {
+            categoryId = s['category_id'] as String;
+            subcategoryId = null;
+          }
+          accountId ??= _activeAccount(s['account_id'] as String?);
+          if (s['auto_debit_since'] != null && accountId != null) status = 'CONFIRMED';
+          suggestSource = 'BILL';
+          suggestLabel = s['description'] as String;
+          bills++;
+        }
         final id = newId();
         _db.execute(
           '''INSERT INTO transactions (id, account_id, category_id, subcategory_id, type, amount_minor, date, description, notes,
                source, status, merchant, merchant_key, upi_ref, account_last4, bank, raw_text, dedup_key, occurred_at, created_at,
-               direction, vpa, template_key, rule_id, suggest_source, suggest_label, seen_via)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+               direction, vpa, template_key, rule_id, suggest_source, suggest_label, seen_via, scheduled_cashflow_id, scheduled_occurrence_date)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
           [
             id,
             accountId,
-            choice.categoryId,
-            choice.subcategoryId,
+            categoryId,
+            subcategoryId,
             type,
             amountMinor,
             dateOnly(at.toLocal()),
@@ -118,14 +148,16 @@ class LocalCaptureService implements CaptureService {
             keys.vpa,
             keys.template,
             choice.ruleId,
-            choice.source,
-            choice.label,
+            suggestSource,
+            suggestLabel,
             _seenEntry(m.source, parsed.bank),
+            bill?.schedule['id'],
+            bill == null ? null : dateOnly(bill.due),
           ],
         );
         if (status == 'CONFIRMED') {
           applyToBalance(_db, accountId!, type, amountMinor, direction);
-          _db.execute('UPDATE capture_rules SET hits = hits + 1 WHERE id = ?', [choice.ruleId]);
+          if (choice.ruleId != null) _db.execute('UPDATE capture_rules SET hits = hits + 1 WHERE id = ?', [choice.ruleId]);
           autoAdded++;
         } else if (status == 'IGNORED') {
           autoIgnored++;
@@ -142,6 +174,7 @@ class LocalCaptureService implements CaptureService {
       'duplicates': duplicates,
       'skipped': skipped,
       'restored': restored,
+      'bills': bills,
       'ids': ids,
     };
   }
@@ -322,7 +355,7 @@ class LocalCaptureService implements CaptureService {
 
         // Other waiting payments like it follow right away (not ones the
         // user already changed by hand).
-        final others = _db.query("SELECT id FROM transactions $match AND status = 'PENDING' AND COALESCE(suggest_source, '') <> 'USER'", matchArgs);
+        final others = _db.query("SELECT id FROM transactions $match AND status = 'PENDING' AND COALESCE(suggest_source, '') NOT IN ('USER', 'BILL')", matchArgs);
         for (final o in others) {
           if (ignore) {
             _db.execute("UPDATE transactions SET status = 'IGNORED', rule_id = ? WHERE id = ?", [ruleId, o['id']]);
@@ -494,11 +527,15 @@ class LocalCaptureService implements CaptureService {
     }
     final builtin = builtinRule(direction: direction, text: text, merchant: merchant);
     if (builtin != null) {
-      return _Choice(type: builtin.type, categoryId: builtin.categoryId, source: 'BUILTIN', label: builtin.label);
+      return _Choice(type: builtin.type, categoryId: _visible(builtin.categoryId), source: 'BUILTIN', label: builtin.label);
     }
-    final guess = suggestCategory(parsedType, '${merchant ?? ''} $text');
+    final guess = _visible(suggestCategory(parsedType, '${merchant ?? ''} $text'));
     return _Choice(type: parsedType, categoryId: guess, source: guess == null ? null : 'GUESS');
   }
+
+  /// A guessed category, unless the user has hidden it.
+  String? _visible(String? categoryId) =>
+      categoryId == null || _db.queryOne('SELECT 1 AS x FROM categories WHERE id = ? AND is_hidden = 0', [categoryId]) == null ? null : categoryId;
 
   Row? _findRule(MatchKind kind, String value, String direction) => _db.queryOne(
         'SELECT * FROM capture_rules WHERE match_kind = ? AND match_value = ? AND direction = ?',
@@ -565,7 +602,7 @@ class LocalCaptureService implements CaptureService {
     );
     _db.execute(
       '''UPDATE transactions SET type = ?, category_id = ?, subcategory_id = ?, rule_id = ?, suggest_source = 'RULE', suggest_label = NULL
-         WHERE status = 'PENDING' AND ${_column(kind)} = ? AND direction = ? AND COALESCE(suggest_source, '') <> 'USER' ''',
+         WHERE status = 'PENDING' AND ${_column(kind)} = ? AND direction = ? AND COALESCE(suggest_source, '') NOT IN ('USER', 'BILL') ''',
       [type, categoryId, row['subcategory_id'], ruleId, value, direction],
     );
   }

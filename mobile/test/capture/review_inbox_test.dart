@@ -117,6 +117,10 @@ void main() {
       for (var i = 0; i < 3; i++)
         CapturedMessage(source: 'UPI_NOTIFICATION', sender: 'GPAY', body: 'You paid ₹${10 + i}.00 to Shop$i', receivedAt: t0.add(Duration(minutes: i))),
     ]);
+    // A phone-sized screen, so all three payments fit below the List/Cards switch.
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
