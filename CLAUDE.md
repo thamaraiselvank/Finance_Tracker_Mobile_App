@@ -146,15 +146,7 @@ Money → Activity has a free custom date range; Instagram-style story rings and
 Jail story; Impulse Jail nudges with Buy it / Let it go notification buttons (`jail:<id>|buy`,
 `InsightAlerts.targetOf`, `decideJailItem`); FD/RD calculators (`calculateFd/Rd`, phone-only maths) and
 EMI loan-type presets; Profile page in groups with search.
-**Colour themes** (Dec 2026): `core/theme.dart` has 7 `Skins` (lime = default and free, swiss = free; lavender,
-graphite, amethyst, cyan, cobalt = Pro, `ProFeature.themes`), each a light and dark `Look` (a ThemeExtension).
-Shared rules: background #F6F7F9 / #0E0F13, cards #FFFFFF / #181A20, text #14161C / #F2F3F5, money in #15803D /
-out #DC2626 in light (dark uses #4ADE80 / #F87171, warning #B45309 / #FBBF24 for readability), 60–30–10 rule.
-`AppColors.*` and `Look.sun` are getters on `Palette` (set in `FinverseApp`: skin, and brightness in
-`MaterialApp.builder`), so they cannot be used in `const` expressions. Lime is never text on white. Choice saved in
-`AppState.skinId`; `effectiveSkin` falls back to lime without Pro. Screen: `themes_screen.dart` (Profile → Colour
-theme). `test/core/theme_contrast_test.dart` checks 4.5:1 contrast for every text/background pair: run it after any
-colour change. Use `textOn(color)` for text on a coloured block.
+**Colour themes** (Dec 2026): 7 themes, Profile → Colour theme. Rules in **Design rules** below.
 Build Finverse UI with a higher `--build-number` each time (last: 7).
 Work now continues on `local-first`.
 
@@ -185,6 +177,75 @@ Limits live in `FreeLimits` in [core/pro.dart](mobile/lib/core/pro.dart). For no
    permission declaration ("SMS-based money management"), notification-listener
    disclosure, privacy policy, proper release signing.
 6. Later: merge `local-first` into `main` (only when the user asks).
+
+## Design rules (colours and text): follow these in every change
+
+Decided with the user on 2026-12-11. Code: [mobile/lib/core/theme.dart](mobile/lib/core/theme.dart).
+
+**Colour themes ("Finverse Skins").** Each has a light and a dark version; the user's Light / Dark / Same as
+phone switch is separate (`AppState.themeMode`).
+
+| Theme (`Skins.…`) | Free / Pro | Main colour (light / dark) | Highlight |
+|---|---|---|---|
+| Midnight & Electric Lime (`lime`, **default**) | Free | midnight `#1B2140` / lime `#C6F432` | lime `#C6F432` |
+| Swiss Monochrome (`swiss`) | Free | `#111111` / `#F2F2F2` | light grey |
+| Lavender Cloud (`lavender`) | Pro | `#6D5BD0` / `#B9A8FF` | pink `#FBCFE8` |
+| Graphite & Ice Blue (`graphite`) | Pro | `#1E6FA8` / `#8FD8FF` | ice `#A5E4FF` |
+| Royal Amethyst (`amethyst`) | Pro | `#6B2FB3` / `#C9A2F5` | gold `#F2C14E` |
+| Obsidian & Cyan (`cyan`) | Pro | `#0E7490` / `#22D3EE` | cyan `#22D3EE` |
+| Cobalt & Butter Yellow (`cobalt`) | Pro | `#1F4FD8` / `#8FAEFF` | butter `#FFE08A` |
+
+The user turned down Mocha & Champagne, Sunset Peach and Dusty Rose. The old teal look is gone.
+Without Pro, a Pro theme falls back to lime (`effectiveSkin`).
+
+**Shared by every theme (never change per theme):**
+
+| What | Light | Dark |
+|---|---|---|
+| Background (`ground`) | `#F6F7F9` | `#0E0F13` |
+| Cards (`card`) | `#FFFFFF` | `#181A20` |
+| Main text (`ink`) | `#14161C` | `#F2F3F5` |
+| Grey text (`mute`) | `#5F6673` | `#A1A7B3` |
+| Lines / tracks (`track`) | `#E6E8EC` | `#262A33` |
+| Money in (`AppColors.income`) | `#15803D` | `#4ADE80` |
+| Money out (`AppColors.expense`) | `#DC2626` | `#F87171` |
+| Warning (`AppColors.warning`) | `#B45309` | `#FBBF24` |
+| Info (`AppColors.info`) | `#2563EB` | `#60A5FA` |
+| Soft red "spent" block (`Look.coral`) | `#F88E86` with `#3D0B08` text | same |
+
+The user's colours were `#15803D` / `#DC2626` / `#D97706`. Dark mode uses lighter shades of the same green and
+red, and warning is a deeper amber, because the exact shades fail 4.5:1 as small text there. The user was told.
+
+**60–30–10 rule:** about 60% neutral background, 30% cards and surfaces, 10% theme colour (top of Home `hero`,
+buttons `brand`, highlight `accent`, selected tab). Don't fill large areas with the theme colour.
+
+**Readability rules:**
+- Every text/background pair must reach **4.5:1** contrast. Big numbers (30px+) need at least 3:1, but aim for 4.5.
+- `hero`, `heroSoft`, `wealth`, `wealthSoft` are always dark enough for **white** text in every theme.
+- **Lime is never text on white.** In light mode lime only fills things (top of Home, bars, selected tab) with
+  near-black text on it. The same goes for any light highlight: use it as a fill, not as text on light backgrounds.
+- Text on any coloured block: use `textOn(color)`, which picks black or white. Don't hard-code white on
+  green or red (in dark mode they are light).
+- Use theme names (`Look.of(context).brand / hero / mute …`, `AppColors.*`), not new hard-coded hex colours.
+  Fixed colours are fine only for things that should not follow the theme: badge medals, the Instagram story
+  ring, category chart colours after the first (`blockColors`).
+- After **any** colour change, run `flutter test test/core/theme_contrast_test.dart`. It checks every pair in all
+  7 themes, light and dark. A new theme must pass it, and any new text/background pair must be added to it.
+
+**How it works (for code):** `Look` is a `ThemeExtension` per theme. `AppColors.*`, `Look.sun` (= the theme's
+highlight) and `blockColors` are **getters** on `Palette`. `FinverseApp` sets the theme, and `MaterialApp.builder`
+sets light/dark. Because they are getters, they **cannot be used inside `const`** widgets or lists. To add a theme,
+add a `Skin` in `Skins` (the `_light` / `_dark` helpers fill in the shared colours), add it to `Skins.all`, then run
+the contrast test.
+
+**Text:**
+- Fonts: **Figtree** for body text (`bodyFont`), **Bricolage Grotesque** for big numbers and titles (`displayFont`,
+  `figure(size)`). Both are bundled, with the ₹ sign.
+- Money: `state.money.format()` / `.compact()` (₹ with lakh/crore), and always pass `hidden: state.hideAmounts`.
+- Words: plain, simple English; short sentences; no jargon or raw errors in the UI. Sections can carry a
+  one-line `SectionHeader(hint:)` explaining what they are for.
+- Must still work at large text sizes (tests use 1.3–1.4×) and in both themes. `new_ui_test.dart` opens every
+  tab in every colour theme.
 
 ## How to work in this repo
 
