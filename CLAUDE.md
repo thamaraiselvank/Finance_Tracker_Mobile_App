@@ -140,7 +140,13 @@ bills can be **auto debit** and bills ↔ bank SMS are matched so a payment coun
 (`local/bill_match.dart`, tests `test/local/bill_match_test.dart`; deleted bill payments are kept as IGNORED);
 categories can have an emoji and built-in ones can be hidden (`pickable`, `categoryLabel`); inbox opens as a
 list with a List / Cards switch; Wealth allocation is a donut with a legend; Impulse Jail explains itself.
-Build Finverse UI with a higher `--build-number` each time (last: 5).
+Home-order round (Dec 2026): Home reads top to bottom (came in → spent → left, safe to spend in
+words, Get started checklist kept in `UiPrefs.done`, section hints via `SectionHeader(hint:)`);
+Money → Activity has a free custom date range; Instagram-style story rings and slide between stories,
+Jail story; Impulse Jail nudges with Buy it / Let it go notification buttons (`jail:<id>|buy`,
+`InsightAlerts.targetOf`, `decideJailItem`); FD/RD calculators (`calculateFd/Rd`, phone-only maths) and
+EMI loan-type presets; Profile page in groups with search. Colour theme not chosen yet (options page sent).
+Build Finverse UI with a higher `--build-number` each time (last: 6).
 Work now continues on `local-first`.
 
 Run `git log --stat` for the details. The commit messages describe each feature.
