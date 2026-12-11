@@ -1,6 +1,7 @@
 import 'package:finance_tracker_mobile/core/app_state.dart';
 import 'package:finance_tracker_mobile/core/pro.dart';
 import 'package:finance_tracker_mobile/local/local_db.dart';
+import 'package:finance_tracker_mobile/local/local_planning.dart';
 import 'package:finance_tracker_mobile/local/local_services.dart';
 import 'package:finance_tracker_mobile/screens/calculators_screen.dart';
 import 'package:finance_tracker_mobile/services/services.dart';
@@ -32,6 +33,49 @@ void main() {
     await tester.tap(find.text(name));
     await tester.pumpAndSettle();
   }
+
+  test('FD: interest added every quarter, like the banks', () {
+    final r = runCalculator(CalculatorKind.fd, {'deposit': 100000, 'interest_rate_pct': 7, 'time_period_years': 5});
+    expect(r['total_value'], 141477.82);
+    expect(r['estimated_returns'], 41477.82);
+    expect(r['effective_yearly_pct'], 7.19);
+    expect((r['yearly_schedule'] as List).length, 5);
+    // Half years work too (18 months).
+    expect(runCalculator(CalculatorKind.fd, {'deposit': 100000, 'interest_rate_pct': 7, 'time_period_years': 1.5})['total_value'], 110970.24);
+  });
+
+  test('RD: matches the bank formula', () {
+    final r = runCalculator(CalculatorKind.rd, {'monthly_deposit': 5000, 'interest_rate_pct': 6.5, 'time_period_years': 3});
+    expect(r['total_invested'], 180000.0);
+    expect(r['total_value'], 199121.86);
+    expect((r['yearly_schedule'] as List).last['future_value'], 199121.86);
+  });
+
+  testWidgets('EMI: picking a loan type fills typical numbers; typing makes them your own', (tester) async {
+    await open(tester, 'EMI');
+    expect(find.textContaining('Home loan'), findsOneWidget);
+    await tester.tap(find.textContaining('Home loan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Bike loan').last);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, '11'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '36'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, '11'), '10.5');
+    await tester.pumpAndSettle();
+    expect(find.text('My own numbers'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('FD and RD open with results', (tester) async {
+    await open(tester, 'FD');
+    expect(find.text('Amount at maturity'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('RD'));
+    await tester.pumpAndSettle();
+    expect(find.text('Amount at maturity'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('SIP shows results and charts straight away, and updates while typing', (tester) async {
     await open(tester, 'SIP');

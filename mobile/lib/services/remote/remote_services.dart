@@ -8,6 +8,7 @@ library;
 import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../errors.dart';
+import '../../local/local_planning.dart' show runCalculator;
 import '../services.dart';
 
 Json _map(dynamic data) => data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
@@ -271,7 +272,11 @@ class RemoteCalculatorsService implements CalculatorsService {
   final ApiClient _api;
 
   @override
-  Future<Json> calculate(CalculatorKind kind, Json input) async => _map(await _api.post('/calculators/${kind.name}', body: input));
+  Future<Json> calculate(CalculatorKind kind, Json input) async => switch (kind) {
+        // Not on the server: plain maths, worked out on the phone.
+        CalculatorKind.fd || CalculatorKind.rd => runCalculator(kind, input),
+        _ => _map(await _api.post('/calculators/${kind.name}', body: input)),
+      };
 }
 
 class RemoteEssentialsService implements EssentialsService {

@@ -29,6 +29,26 @@ class _Field {
   });
 }
 
+/// A ready-made starting point (EMI: the kind of loan). Picking one fills
+/// in [values]; the user can still change every number.
+class Preset {
+  final String name;
+  final String note;
+  final Map<String, String> values;
+  const Preset(this.name, this.note, this.values);
+}
+
+/// Typical rates in India (late 2026). Banks differ, so they are only a
+/// starting point and the screen says so.
+const loanPresets = [
+  Preset('Home loan', 'About 8.5% for 20 years', {'loan_amount': '2500000', 'interest_rate_pct': '8.5', 'tenure_months': '240'}),
+  Preset('Car loan', 'About 9% for 5 years', {'loan_amount': '800000', 'interest_rate_pct': '9', 'tenure_months': '60'}),
+  Preset('Bike loan', 'About 11% for 3 years', {'loan_amount': '120000', 'interest_rate_pct': '11', 'tenure_months': '36'}),
+  Preset('Gold / jewel loan', 'About 9.5% for 1 year', {'loan_amount': '100000', 'interest_rate_pct': '9.5', 'tenure_months': '12'}),
+  Preset('Personal loan', 'About 13% for 3 years', {'loan_amount': '300000', 'interest_rate_pct': '13', 'tenure_months': '36'}),
+  Preset('Education loan', 'About 10% for 7 years', {'loan_amount': '1000000', 'interest_rate_pct': '10', 'tenure_months': '84'}),
+];
+
 /// A calculator definition: inputs, which calculation, and how to render results.
 class _CalcDef {
   final String title;
@@ -38,14 +58,18 @@ class _CalcDef {
   final List<_Field> fields;
   final List<(String, String, bool)> Function(Map<String, dynamic> r)
   results; // label, key/value, isMoney
+  final List<Preset> presets;
+  final String? presetLabel;
   const _CalcDef(
     this.title,
     this.subtitle,
     this.icon,
     this.kind,
     this.fields,
-    this.results,
-  );
+    this.results, {
+    this.presets = const [],
+    this.presetLabel,
+  });
 }
 
 List<_CalcDef> _calculators(Map<String, dynamic>? user) => [
@@ -118,6 +142,41 @@ List<_CalcDef> _calculators(Map<String, dynamic>? user) => [
       ('Monthly EMI', 'monthly_emi', true),
       ('Total interest', 'total_interest', true),
       ('Total payment', 'total_payment', true),
+    ],
+    presets: loanPresets,
+    presetLabel: 'Type of loan',
+  ),
+  _CalcDef(
+    'FD',
+    'Fixed deposit: what it grows to',
+    Icons.account_balance_outlined,
+    CalculatorKind.fd,
+    const [
+      _Field('deposit', 'Deposit amount', '100000', money: true),
+      _Field('interest_rate_pct', 'Interest rate', '7', suffix: '% p.a.'),
+      _Field('time_period_years', 'Time period', '5', suffix: 'years'),
+    ],
+    (r) => [
+      ('You put in', 'total_invested', true),
+      ('Interest earned', 'estimated_returns', true),
+      ('Amount at maturity', 'total_value', true),
+      ('Real yearly return', '${toDouble(r['effective_yearly_pct']).toStringAsFixed(2)}%', false),
+    ],
+  ),
+  _CalcDef(
+    'RD',
+    'Recurring deposit: save every month',
+    Icons.event_repeat_outlined,
+    CalculatorKind.rd,
+    const [
+      _Field('monthly_deposit', 'Every month', '5000', money: true),
+      _Field('interest_rate_pct', 'Interest rate', '6.5', suffix: '% p.a.'),
+      _Field('time_period_years', 'Time period', '3', suffix: 'years'),
+    ],
+    (r) => [
+      ('You put in', 'total_invested', true),
+      ('Interest earned', 'estimated_returns', true),
+      ('Amount at maturity', 'total_value', true),
     ],
   ),
   _CalcDef(
@@ -212,7 +271,7 @@ List<_CalcDef> _calculators(Map<String, dynamic>? user) => [
 class CalculatorsScreen extends StatelessWidget {
   const CalculatorsScreen({super.key});
 
-  /// SIP, lumpsum and EMI are free; the rest are Pro.
+  /// SIP, lumpsum, EMI, FD and RD are free; the rest are Pro.
   static bool _isPro(CalculatorKind kind) => kind == CalculatorKind.cagr || kind == CalculatorKind.fire;
 
   @override
@@ -271,6 +330,11 @@ class _CalculatorPageState extends State<_CalculatorPage> {
       f.key: TextEditingController(text: f.initial),
   };
   Map<String, dynamic>? _result;
+
+  /// The preset picked (EMI: type of loan); null after the user changes a
+  /// number by hand.
+  late Preset? _preset = widget.def.presets.firstOrNull;
+  bool _filling = false;
   Map<String, dynamic> _input = {};
   String? _error;
   Timer? _debounce;
@@ -295,8 +359,19 @@ class _CalculatorPageState extends State<_CalculatorPage> {
   }
 
   void _changed() {
+    if (!_filling && _preset != null && _preset!.values.entries.any((e) => _controllers[e.key]?.text.trim() != e.value)) {
+      setState(() => _preset = null);
+    }
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 450), _calculate);
+  }
+
+  void _pick(Preset? p) {
+    if (p == null) return;
+    _filling = true;
+    p.values.forEach((k, v) => _controllers[k]?.text = v);
+    _filling = false;
+    setState(() => _preset = p);
   }
 
   Future<void> _calculate() async {
@@ -330,6 +405,25 @@ class _CalculatorPageState extends State<_CalculatorPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (widget.def.presets.isNotEmpty) ...[
+              DropdownButtonFormField<Preset?>(
+                initialValue: _preset,
+                key: ValueKey(_preset),
+                isExpanded: true,
+                decoration: InputDecoration(labelText: widget.def.presetLabel),
+                items: [
+                  for (final p in widget.def.presets)
+                    DropdownMenuItem(value: p, child: Text('${p.name} · ${p.note}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  if (_preset == null) const DropdownMenuItem(value: null, child: Text('My own numbers')),
+                ],
+                onChanged: _pick,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 14),
+                child: Text('Typical rates in India. Your bank’s rate may be different: change any number below.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+              ),
+            ],
             for (final f in widget.def.fields)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),

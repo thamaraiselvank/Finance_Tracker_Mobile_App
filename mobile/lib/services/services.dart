@@ -159,7 +159,7 @@ abstract class TaxService {
 }
 
 /// Kinds of calculator supported by [CalculatorsService.calculate].
-enum CalculatorKind { sip, lumpsum, emi, cagr, fire }
+enum CalculatorKind { sip, lumpsum, emi, cagr, fire, fd, rd }
 
 abstract class CalculatorsService {
   Future<Json> calculate(CalculatorKind kind, Json input);

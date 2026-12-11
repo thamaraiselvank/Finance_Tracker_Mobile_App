@@ -18,6 +18,8 @@ List<Widget> calculatorCharts(CalculatorKind kind, Json result, Json input) {
   switch (kind) {
     case CalculatorKind.sip:
     case CalculatorKind.lumpsum:
+    case CalculatorKind.fd:
+    case CalculatorKind.rd:
       final invested = toDouble(result['total_invested']);
       final returns = toDouble(result['estimated_returns']);
       final schedule = _rows(result['yearly_schedule']);
@@ -25,7 +27,7 @@ List<Widget> calculatorCharts(CalculatorKind kind, Json result, Json input) {
         if (invested > 0)
           _Split(
             title: 'Where the final amount comes from',
-            parts: [('You put in', invested, AppColors.info), ('Growth', math.max(0, returns), AppColors.income)],
+            parts: [('You put in', invested, AppColors.info), (kind == CalculatorKind.fd || kind == CalculatorKind.rd ? 'Interest' : 'Growth', math.max(0, returns), AppColors.income)],
           ),
         if (schedule.length >= 2)
           _StackedBars(

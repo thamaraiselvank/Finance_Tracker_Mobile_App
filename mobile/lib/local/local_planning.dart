@@ -47,6 +47,18 @@ Json runCalculator(CalculatorKind kind, Json i) {
         readNumber(i, 'interest_rate_pct', required: true, gt: 0)!,
         readInt(i, 'tenure_months', required: true, gt: 0)!,
       );
+    case CalculatorKind.fd:
+      return calculateFd(
+        readNumber(i, 'deposit', required: true, gt: 0)!,
+        readNumber(i, 'interest_rate_pct', required: true, gt: 0, le: 30)!,
+        readNumber(i, 'time_period_years', required: true, gt: 0, le: 30)!,
+      );
+    case CalculatorKind.rd:
+      return calculateRd(
+        readNumber(i, 'monthly_deposit', required: true, gt: 0)!,
+        readNumber(i, 'interest_rate_pct', required: true, gt: 0, le: 30)!,
+        readNumber(i, 'time_period_years', required: true, gt: 0, le: 30)!,
+      );
     case CalculatorKind.fire:
       final current = readInt(i, 'current_age', required: true, ge: 18, le: 80)!;
       final target = readInt(i, 'target_retirement_age', required: true, ge: 18, le: 80)!;
@@ -71,6 +83,59 @@ Json runCalculator(CalculatorKind kind, Json i) {
         expectedInflationPct: inflation ?? 6.0,
       );
   }
+}
+
+// ---- FD and RD -------------------------------------------------------------
+// Not in the backend (no parity fixture): the way Indian banks work them
+// out, with interest added every quarter.
+
+double _r2(num v) => (v * 100).round() / 100;
+
+/// What a deposit of [months] months grows to at [ratePct] a year, added
+/// quarterly: P × (1 + r/400)^(months / 3).
+double _fdValue(double deposit, double ratePct, num months) => deposit * math.pow(1 + ratePct / 400, months / 3);
+
+/// Fixed deposit: one amount left for [years] (whole months), interest
+/// added every quarter. Same shape as the lumpsum result.
+Json calculateFd(double deposit, double ratePct, double years) {
+  final months = math.max(1, (years * 12).round());
+  final value = _fdValue(deposit, ratePct, months);
+  return {
+    'total_invested': _r2(deposit),
+    'estimated_returns': _r2(value - deposit),
+    'total_value': _r2(value),
+    'effective_yearly_pct': _r2((math.pow(1 + ratePct / 400, 4) - 1) * 100),
+    'yearly_schedule': [
+      for (var y = 1; y * 12 <= months; y++)
+        {'year': y, 'total_invested': _r2(deposit), 'future_value': _r2(_fdValue(deposit, ratePct, y * 12))},
+    ],
+  };
+}
+
+/// Recurring deposit: the same amount at the start of every month; each
+/// one earns quarterly interest for the months it stays in. Matches the
+/// bank formula M = R × ((1+i)^n − 1) / (1 − (1+i)^(−1/3)), i = r/400,
+/// n = quarters.
+Json calculateRd(double monthly, double ratePct, double years) {
+  final months = math.max(1, (years * 12).round());
+  double valueAfter(int m) {
+    var total = 0.0;
+    for (var k = 1; k <= m; k++) {
+      total += _fdValue(monthly, ratePct, k);
+    }
+    return total;
+  }
+
+  final value = valueAfter(months);
+  final paid = monthly * months;
+  return {
+    'total_invested': _r2(paid),
+    'estimated_returns': _r2(value - paid),
+    'total_value': _r2(value),
+    'yearly_schedule': [
+      for (var y = 1; y * 12 <= months; y++) {'year': y, 'total_invested': _r2(monthly * y * 12), 'future_value': _r2(valueAfter(y * 12))},
+    ],
+  };
 }
 
 /// Income-tax rules, estimate, and suggestions from the user's own records.

@@ -203,7 +203,7 @@ class UpgradeScreen extends StatelessWidget {
     'Monthly summary and reports',
     'Spending calendar for the last 3 months',
     'Impulse Jail, ${FreeLimits.jailed} things at a time',
-    'SIP, lumpsum and EMI calculators',
+    'SIP, lumpsum, EMI, FD and RD calculators',
     'App lock, encrypted data, backup & restore',
     'CSV export',
   ];
