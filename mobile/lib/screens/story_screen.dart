@@ -20,6 +20,7 @@ import '../core/wrapped.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
 import '../widgets/pieces.dart';
+import 'impulse_jail_screen.dart' show jailColor;
 
 /// One full-screen page of a story.
 class StoryPage {
@@ -58,6 +59,7 @@ List<Story> buildStories({
   required bool hasWealth,
   double? hourly,
   double hoursPerWeek = 48,
+  Json? impulse,
 }) {
   final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
   final lastMonth = DateTime(now.year, now.month - 1);
@@ -88,6 +90,16 @@ List<Story> buildStories({
         icon: Icons.auto_stories_outlined,
         color: Look.blue,
         load: (s) => _month(s, lastMonth, now, hourly: hourly, hoursPerWeek: hoursPerWeek),
+      ),
+    if (impulse != null && (toInt(impulse['jailed']) > 0 || toDouble(impulse['kept']) > 0))
+      Story(
+        // New again when something is added, freed or decided.
+        id: 'jail-${toInt(impulse['jailed'])}-${toInt(impulse['free'])}-${toInt(impulse['let_go'])}-${toInt(impulse['bought'])}',
+        label: 'Jail',
+        title: 'Impulse Jail',
+        icon: Icons.lock_clock_outlined,
+        color: jailColor,
+        load: (s) => _jail(s, impulse, now),
       ),
     if (hasWealth && pro)
       Story(
@@ -251,6 +263,39 @@ Future<List<StoryPage>> _today(Services s, DateTime now, MonthPace pace, List<En
             value: toDouble(o['amount']),
           ),
       ], soft: Look.light.wealthSoft),
+  ];
+}
+
+Future<List<StoryPage>> _jail(Services s, Json summary, DateTime now) async {
+  final items = await s.impulse?.list() ?? const <Json>[];
+  final waiting = items.where((i) => i['status'] == 'JAILED').toList();
+  final kept = toDouble(summary['kept']);
+  final best = summary['best'] as Map?;
+  String left(Json i) {
+    if (i['free'] == true) return 'Ready: still want it?';
+    final release = i['release_at'] as DateTime;
+    final hours = release.difference(now).inHours;
+    return hours >= 48 ? 'Free in ${(hours / 24).round()} days' : (hours >= 1 ? 'Free in $hours hours' : 'Free soon');
+  }
+
+  return [
+    if (kept > 0)
+      _numberPage(jailColor, lead: 'Letting go has kept', value: kept, notes: [
+        (_) => '${toInt(summary['let_go'])} thing${toInt(summary['let_go']) == 1 ? '' : 's'} you did not buy after waiting.',
+        if (best != null) (c) => 'Biggest: ${best['name']}, ${_m(c, toDouble(best['amount']))}.',
+      ]),
+    if (waiting.isNotEmpty)
+      _listPage(jailColor, Colors.white, 'Still in jail', [
+        for (final i in waiting.take(5)) (name: i['name'].toString(), note: left(i), value: toDouble(i['amount'])),
+      ]),
+    if (waiting.any((i) => i['free'] == true))
+      StoryPage(Look.sun, Look.onSun, (c) => _col([
+            const Icon(Icons.lock_open_rounded, size: 64, color: Look.onSun),
+            const SizedBox(height: 16),
+            Text('Time to decide', style: figure(46, color: Look.onSun)),
+            const SizedBox(height: 12),
+            const Text('Open Impulse Jail and choose: buy it, or let it go and keep the money.', style: _body),
+          ])),
   ];
 }
 
@@ -664,10 +709,23 @@ class StoryRow extends StatelessWidget {
             child: SizedBox(
               width: 78,
               child: Column(children: [
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(width: 3, color: seen.contains(s.id) ? look.heroSoft : Look.sun)),
-                  child: CircleAvatar(radius: 26, backgroundColor: s.color, child: Icon(s.icon, color: Colors.white, size: 25)),
+                StoryRing(
+                  fresh: !seen.contains(s.id),
+                  gap: look.hero,
+                  seenColor: look.heroSoft,
+                  child: Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color.lerp(s.color, Colors.white, 0.25)!, s.color, Color.lerp(s.color, Colors.black, 0.25)!],
+                      ),
+                    ),
+                    child: Icon(s.icon, color: Colors.white, size: 25),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(s.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
@@ -675,6 +733,78 @@ class StoryRow extends StatelessWidget {
             ),
           ),
       ]),
+    );
+  }
+}
+
+/// The ring around a story circle: a bright sweep of colours while there
+/// is something new (it turns once when it appears), a thin quiet ring once
+/// seen.
+class StoryRing extends StatefulWidget {
+  const StoryRing({super.key, required this.fresh, required this.gap, required this.seenColor, required this.child});
+  final bool fresh;
+  final Color gap, seenColor;
+  final Widget child;
+
+  static const colors = [Look.sun, Color(0xFFFF8A3D), Color(0xFFFF4F7B), Color(0xFFB45CFF), Color(0xFF5AC8FA), Look.sun];
+
+  @override
+  State<StoryRing> createState() => _StoryRingState();
+}
+
+class _StoryRingState extends State<StoryRing> with SingleTickerProviderStateMixin {
+  late final AnimationController _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+  bool _turned = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(StoryRing old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    if (_turned || !widget.fresh || reduceMotion(context)) return;
+    _turned = true;
+    _turn.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inner = Container(
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: widget.gap),
+      child: widget.child,
+    );
+    if (!widget.fresh) {
+      return Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: widget.seenColor),
+        child: Padding(padding: const EdgeInsets.all(1), child: inner),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _turn,
+      child: inner,
+      builder: (_, child) => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: SweepGradient(colors: StoryRing.colors, transform: GradientRotation(Curves.easeOutCubic.transform(_turn.value) * 2 * math.pi)),
+        ),
+        child: child,
+      ),
     );
   }
 }
@@ -702,6 +832,16 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
     });
   late int _story = widget.index;
   int _page = 0;
+
+  /// 1 when the last move went to the next story, -1 when it went back.
+  int _dir = 1;
+
+  /// Held down: paused, and the bars and buttons step aside.
+  bool _holding = false;
+
+  /// "Tap left / tap right" is only explained the first few times.
+  late final UiPrefs? _prefs = context.read<UiPrefs?>();
+  late final bool _showTapHint = !(_prefs?.done.contains('story-tap-hint') ?? false);
   List<StoryPage>? _pages;
   bool _failed = false;
 
@@ -710,6 +850,10 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
+    // Read before it is marked, so this first visit still shows the hint.
+    if (_showTapHint) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _prefs?.markDone('story-tap-hint'));
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _open(_story));
   }
 
@@ -719,7 +863,9 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
     super.dispose();
   }
 
+
   Future<void> _open(int index, {bool atEnd = false}) async {
+    _dir = index >= _story ? 1 : -1;
     final services = context.read<Services>();
     final prefs = context.read<UiPrefs?>();
     _time.stop();
@@ -785,53 +931,105 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
     _open(to);
   }
 
+  /// The next story slides in from the side while this one falls back.
+  Widget _slide(Widget child, Animation<double> anim) {
+    final incoming = child.key == ValueKey(story.id);
+    return AnimatedBuilder(
+      animation: anim,
+      child: child,
+      builder: (context, child) {
+        final t = 1 - Curves.easeOutCubic.transform(anim.value);
+        final width = MediaQuery.sizeOf(context).width;
+        if (incoming) return Transform.translate(offset: Offset(_dir * t * width, 0), child: child);
+        // Going out: shrinks a little and darkens, like stepping back.
+        return Transform.translate(
+          offset: Offset(-_dir * t * width * 0.3, 0),
+          child: Transform.scale(scale: 1 - 0.08 * t, child: Opacity(opacity: (1 - t * 0.6).clamp(0, 1), child: child)),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = _pages;
-    if (pages == null) {
-      return Scaffold(
-        backgroundColor: Look.light.hero,
-        body: SafeArea(
+    final p = pages?[_page];
+    final still = reduceMotion(context);
+    final Widget frame;
+    if (pages == null || p == null) {
+      frame = ColoredBox(
+        color: Look.light.hero,
+        child: SafeArea(
           child: Stack(children: [
             Center(child: _failed ? const Text('Could not open this story.', style: TextStyle(color: Colors.white, fontSize: 17)) : const CircularProgressIndicator(color: Look.sun)),
             Align(alignment: Alignment.topRight, child: IconButton(tooltip: 'Close', color: Colors.white, onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.close))),
           ]),
         ),
       );
+    } else {
+      frame = _pageFrame(context, pages, p, still);
     }
-    final p = pages[_page];
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: p.fg == Colors.white ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: p == null || p.fg == Colors.white ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: p.bg,
-        body: Semantics(
-          label: 'Page ${_page + 1} of ${pages.length}',
-          customSemanticsActions: {
-            const CustomSemanticsAction(label: 'Next page'): _next,
-            const CustomSemanticsAction(label: 'Previous page'): _back,
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) {
-              HapticFeedback.selectionClick();
-              d.globalPosition.dx < MediaQuery.sizeOf(context).width * 0.4 ? _back() : _next();
-            },
-            onLongPressStart: (_) => _time.stop(),
-            onLongPressEnd: (_) {
-              if (!p.wait && !reduceMotion(context)) _time.forward();
-            },
-            onHorizontalDragEnd: (d) {
-              final v = d.primaryVelocity ?? 0;
-              if (v.abs() > 250) _shift(v < 0 ? 1 : -1);
-            },
-            onVerticalDragEnd: (d) {
-              if ((d.primaryVelocity ?? 0) > 350) Navigator.maybePop(context);
-            },
-            child: SafeArea(
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: p.fg, fontFamily: bodyFont),
-                child: Column(children: [
-                  Padding(
+        backgroundColor: Colors.black,
+        body: AnimatedSwitcher(
+          duration: Duration(milliseconds: still ? 0 : 340),
+          transitionBuilder: _slide,
+          layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+          child: KeyedSubtree(key: ValueKey(story.id), child: frame),
+        ),
+      ),
+    );
+  }
+
+  Widget _pageFrame(BuildContext context, List<StoryPage> pages, StoryPage p, bool still) {
+    final chrome = Duration(milliseconds: still ? 0 : 180);
+    return Semantics(
+      label: 'Page ${_page + 1} of ${pages.length}',
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: 'Next page'): _next,
+        const CustomSemanticsAction(label: 'Previous page'): _back,
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (d) {
+          HapticFeedback.selectionClick();
+          d.globalPosition.dx < MediaQuery.sizeOf(context).width * 0.4 ? _back() : _next();
+        },
+        onLongPressStart: (_) {
+          _time.stop();
+          setState(() => _holding = true);
+        },
+        onLongPressEnd: (_) {
+          setState(() => _holding = false);
+          if (!p.wait && !reduceMotion(context)) _time.forward();
+        },
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v.abs() > 250) _shift(v < 0 ? 1 : -1);
+        },
+        onVerticalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0) > 350) Navigator.maybePop(context);
+        },
+        child: DecoratedBox(
+          // A soft light from the top, like a photo, instead of a flat colour.
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color.lerp(p.bg, Colors.white, 0.10)!, p.bg, Color.lerp(p.bg, Colors.black, 0.22)!],
+              stops: const [0, 0.45, 1],
+            ),
+          ),
+          child: SafeArea(
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: p.fg, fontFamily: bodyFont),
+              child: Column(children: [
+                AnimatedOpacity(
+                  opacity: _holding ? 0 : 1,
+                  duration: chrome,
+                  child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
                     child: Column(children: [
                       AnimatedBuilder(
@@ -844,7 +1042,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(3),
                                   child: LinearProgressIndicator(
-                                    minHeight: 4,
+                                    minHeight: 3.5,
                                     value: i < _page ? 1 : (i > _page ? 0 : (_time.isAnimating || _time.value > 0 ? _time.value : 1)),
                                     color: p.fg,
                                     backgroundColor: p.fg.withValues(alpha: 0.3),
@@ -854,6 +1052,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
                             ),
                         ]),
                       ),
+                      const SizedBox(height: 4),
                       Row(children: [
                         CircleAvatar(radius: 15, backgroundColor: p.fg.withValues(alpha: 0.16), child: Icon(story.icon, size: 17, color: p.fg)),
                         const SizedBox(width: 9),
@@ -862,34 +1061,41 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
                       ]),
                     ]),
                   ),
-                  Expanded(
-                    child: AnimatedSwitcher(
-                      duration: Duration(milliseconds: reduceMotion(context) ? 0 : 220),
-                      child: LayoutBuilder(
-                        key: ValueKey('${story.id}-$_page'),
-                        builder: (context, box) => SingleChildScrollView(
-                          physics: const ClampingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight, minWidth: double.infinity), child: p.build(context)),
-                        ),
+                ),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: Duration(milliseconds: still ? 0 : 260),
+                    transitionBuilder: (child, a) => FadeTransition(
+                      opacity: a,
+                      child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(a), child: child),
+                    ),
+                    child: LayoutBuilder(
+                      key: ValueKey('${story.id}-$_page'),
+                      builder: (context, box) => SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight, minWidth: double.infinity), child: p.build(context)),
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12, top: 6),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(children: [
-                        Icon(Icons.chevron_left, size: 18, color: p.fg),
-                        Text('Tap left to go back', style: TextStyle(fontSize: 13, color: p.fg)),
-                        const Spacer(),
-                        Text('Tap right for next', style: TextStyle(fontSize: 13, color: p.fg)),
-                        Icon(Icons.chevron_right, size: 18, color: p.fg),
-                      ]),
-                    ),
+                ),
+                AnimatedOpacity(
+                  opacity: _holding ? 0 : 1,
+                  duration: chrome,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+                    child: _showTapHint
+                        ? Row(children: [
+                            Icon(Icons.chevron_left, size: 18, color: p.fg),
+                            Text('Tap left to go back', style: TextStyle(fontSize: 13, color: p.fg)),
+                            const Spacer(),
+                            Text('Tap right for next', style: TextStyle(fontSize: 13, color: p.fg)),
+                            Icon(Icons.chevron_right, size: 18, color: p.fg),
+                          ])
+                        : Text('Hold to pause · swipe down to close', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: p.fg.withValues(alpha: 0.75))),
                   ),
-                ]),
-              ),
+                ),
+              ]),
             ),
           ),
         ),

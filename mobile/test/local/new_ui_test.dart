@@ -250,6 +250,25 @@ void main() {
       expect(find.byType(StoryViewer), findsNothing);
     });
 
+    test('Impulse Jail gets a story while something waits or was let go', () async {
+      List<Story> stories(Json? impulse) => buildStories(
+            now: DateTime.now(),
+            pace: MonthPace.of(now: DateTime.now(), expenses: const [], limit: null, occurrences: const []),
+            monthExpenses: const [],
+            dueSoon: const [],
+            hasLastMonth: false,
+            hasAny: false,
+            pro: true,
+            hasGoals: false,
+            hasWealth: false,
+            impulse: impulse,
+          );
+      expect(stories(await s.impulse!.summary()).map((x) => x.label), isNot(contains('Jail')));
+      await s.impulse!.jail({'name': 'Shoes', 'amount': 2999, 'hours': 24});
+      final jail = stories(await s.impulse!.summary()).singleWhere((x) => x.label == 'Jail');
+      expect(await jail.load(s), isNotEmpty);
+    });
+
     testWidgets('tap right for next, left for previous, across stories', (t) async {
       Story story(String n) => Story(id: n, label: n, title: n, icon: Icons.star, color: Colors.green, load: (_) async => [
             for (final p in ['1', '2']) StoryPage(Colors.black, Colors.white, (_) => Text('$n$p'), wait: true),

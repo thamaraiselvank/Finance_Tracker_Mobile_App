@@ -170,6 +170,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             hasWealth: ((d.wealth['asset_classes'] as List?) ?? const []).isNotEmpty,
             hourly: hourlyPayOf(context),
             hoursPerWeek: context.watch<UiPrefs?>()?.workHours ?? 48,
+            impulse: d.impulse,
           );
 
           final profileIncome = toDouble(state.user?['monthly_income']);
