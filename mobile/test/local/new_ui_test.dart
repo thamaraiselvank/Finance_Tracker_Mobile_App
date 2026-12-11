@@ -215,10 +215,19 @@ void main() {
       await show(t, const HomeShell());
       await t.tap(find.byTooltip('Profile').first);
       await t.pumpAndSettle();
-      expect(find.text('Settings'), findsOneWidget);
-      await t.tap(find.text('All features'));
-      await t.pumpAndSettle();
+      expect(find.text('Your money setup'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Debts & loans'), 200, scrollable: find.byType(Scrollable).first);
+      await t.scrollUntilVisible(find.text('Settings'), 200, scrollable: find.byType(Scrollable).first);
+      // Search finds a row by its name or its description.
+      await t.scrollUntilVisible(find.byType(TextField), -300, scrollable: find.byType(Scrollable).first);
+      await t.enterText(find.byType(TextField), 'emi');
+      await t.pumpAndSettle();
+      expect(find.text('Calculators'), findsOneWidget);
+      expect(find.text('Bills & recurring'), findsOneWidget);
+      expect(find.text('Your money setup'), findsNothing);
+      await t.enterText(find.byType(TextField), 'zzz');
+      await t.pumpAndSettle();
+      expect(find.textContaining('Nothing called'), findsOneWidget);
       await t.pageBack();
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Inbox').first);

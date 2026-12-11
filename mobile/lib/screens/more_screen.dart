@@ -5,6 +5,7 @@ import '../config.dart';
 import '../core/app_state.dart';
 import '../core/pro.dart';
 import '../core/theme.dart';
+import '../core/ui_prefs.dart';
 import '../insights/insight_alerts.dart';
 import '../widgets/common.dart';
 import 'ai_advisor_screen.dart';
@@ -20,76 +21,162 @@ import 'import_screen.dart';
 import 'insights_screen.dart';
 import 'insurance_screen.dart';
 import 'learn_screen.dart';
+import 'money_screen.dart';
+import 'heatmap_screen.dart';
+import 'impulse_jail_screen.dart';
+import 'achievements_screen.dart';
 import 'profile_screen.dart';
 import 'review_inbox_screen.dart';
 import 'schedules_screen.dart';
 import 'tax_screen.dart';
 import 'trends_screen.dart';
 
-class MoreScreen extends StatelessWidget {
+/// One row of the Profile page.
+typedef _Item = ({IconData icon, String title, String subtitle, Widget page, ProFeature? pro});
+
+/// Profile: everything that is not a tab, in a few plain groups, with a
+/// search box on top.
+class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
+
+  @override
+  State<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends State<MoreScreen> {
+  String _query = '';
 
   void _push(BuildContext context, Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
   /// A menu row. With [pro], free users see a 🔒 PRO badge and a locked page.
-  Widget _item(BuildContext context, IconData icon, String title, String subtitle, Widget page, {ProFeature? pro}) => ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: Text(subtitle),
+  Widget _row(BuildContext context, _Item x) => ListTile(
+        leading: Icon(x.icon),
+        title: Text(x.title),
+        subtitle: Text(x.subtitle),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (pro != null) const ProBadge(),
+          if (x.pro != null) const ProBadge(),
           const Icon(Icons.chevron_right),
         ]),
-        onTap: () => _push(context, pro == null ? page : ProGate(feature: pro, child: page)),
+        onTap: () => _push(context, x.pro == null ? x.page : ProGate(feature: x.pro!, child: x.page)),
       );
+
+  /// The groups, in the order a new user needs them.
+  List<(String, String, List<_Item>)> _groups(BuildContext context) {
+    final capture = context.services.capture != null;
+    final insights = context.services.insights != null;
+    final local = AppConfig.isLocal;
+    return [
+      ('Your money setup', 'Set these up once', [
+        (icon: Icons.account_balance_outlined, title: 'Accounts', subtitle: 'Bank accounts, cards, cash and wallets', page: const MoneyScreen(initialTab: 2), pro: null),
+        (icon: Icons.pie_chart_outline, title: 'Budgets', subtitle: 'How much each category may cost in a month', page: const MoneyScreen(initialTab: 1), pro: null),
+        if (capture) (icon: Icons.label_outline, title: 'Categories', subtitle: 'Add your own categories and subcategories', page: const CategoriesScreen(), pro: null),
+        (icon: Icons.event_repeat, title: 'Bills & recurring', subtitle: 'Rent, EMIs, subscriptions, salary', page: const SchedulesScreen(), pro: null),
+      ]),
+      if (capture)
+        ('Automatic tracking', 'Payments come in by themselves', [
+          (icon: Icons.inbox_outlined, title: 'Review inbox', subtitle: 'Payments from bank SMS, UPI apps and screenshots', page: const ReviewInboxScreen(), pro: null),
+          (icon: Icons.auto_awesome_outlined, title: 'Auto-categorise rules', subtitle: 'What Finverse learned from your choices', page: const CaptureRulesScreen(), pro: ProFeature.rules),
+        ]),
+      ('Your data', 'Bring data in, take it out, keep it safe', [
+        (icon: Icons.upload_file, title: 'Import', subtitle: 'Bank statements & broker holdings', page: const ImportScreen(), pro: ProFeature.import),
+        if (context.services.backup != null)
+          (icon: Icons.backup_outlined, title: 'Backup & export', subtitle: 'Google Drive, backup file, Excel / CSV / PDF', page: const BackupScreen(), pro: null)
+        else
+          (icon: Icons.table_view_outlined, title: 'Export', subtitle: 'Excel, CSV or PDF', page: const ExportScreen(), pro: null),
+      ]),
+      ('Understand & plan', 'See where you stand and what to do next', [
+        if (insights) (icon: Icons.insights_outlined, title: 'Insights', subtitle: 'Budget alerts, unusual payments, bills due', page: const InsightsScreen(), pro: ProFeature.insights),
+        if (insights) (icon: Icons.query_stats, title: 'Trends & comparisons', subtitle: 'Month by month, categories, wealth growth', page: const TrendsScreen(), pro: ProFeature.trends),
+        if (local) (icon: Icons.calendar_month_outlined, title: 'Spending calendar', subtitle: 'Every day of the month, coloured by spending', page: const HeatmapScreen(), pro: null),
+        if (context.services.impulse != null)
+          (icon: Icons.lock_clock_outlined, title: 'Impulse Jail', subtitle: 'Make a want wait before you buy it', page: const ImpulseJailScreen(), pro: null),
+        if (context.services.badges != null) (icon: Icons.emoji_events_outlined, title: 'Badges', subtitle: 'Small wins you have earned', page: const AchievementsScreen(), pro: null),
+        // No AI chat in the phone-only version: nothing leaves the phone.
+        if (!local) (icon: Icons.auto_awesome, title: 'AI advisor', subtitle: 'Ask about your finances', page: const AiAdvisorScreen(), pro: null),
+        (icon: Icons.monitor_heart_outlined, title: 'Financial health', subtitle: 'Emergency fund, cover, debt ratio', page: const EssentialsScreen(), pro: ProFeature.health),
+        (icon: Icons.fact_check_outlined, title: 'Financial check-up', subtitle: '15 questions, personalised next steps', page: const AssessmentScreen(), pro: ProFeature.checkup),
+        (icon: Icons.credit_card_outlined, title: 'Debts & loans', subtitle: 'Balances and payoff plans', page: const DebtsScreen(), pro: ProFeature.debts),
+        (icon: Icons.health_and_safety_outlined, title: 'Insurance', subtitle: 'Policies, cover and renewals', page: const InsuranceScreen(), pro: ProFeature.insurance),
+        (icon: Icons.receipt_outlined, title: 'Income tax estimate', subtitle: 'Old vs new regime (India)', page: const TaxScreen(), pro: ProFeature.tax),
+        (icon: Icons.calculate_outlined, title: 'Calculators', subtitle: 'SIP, EMI, FD, RD, FIRE and more', page: const CalculatorsScreen(), pro: null),
+        (icon: Icons.school_outlined, title: 'Learn', subtitle: 'Money basics and glossary', page: const LearnScreen(), pro: null),
+      ]),
+    ];
+  }
+
+  Widget _group(BuildContext context, String title, String hint, List<Widget> rows) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SectionHeader(title, hint: hint),
+        Card(child: Column(children: rows)),
+      ]);
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final groups = _groups(context);
+    final q = _query.toLowerCase();
+    final found = q.isEmpty
+        ? const <_Item>[]
+        : [
+            for (final g in groups)
+              for (final x in g.$3)
+                if ('${x.title} ${x.subtitle}'.toLowerCase().contains(q)) x,
+          ];
+    final prefs = context.watch<UiPrefs?>();
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
-          child: ListTile(
-            leading: CircleAvatar(child: Text(state.displayName.isNotEmpty ? state.displayName[0].toUpperCase() : '?')),
-            title: Text(state.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            subtitle: Text(state.isLocal ? 'Profile & app lock' : state.user?['email']?.toString() ?? ''),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _push(context, const ProfileScreen()),
-          ),
+        TextField(
+          decoration: const InputDecoration(hintText: 'Search: budgets, backup, EMI…', prefixIcon: Icon(Icons.search), isDense: true),
+          textInputAction: TextInputAction.search,
+          onChanged: (v) => setState(() => _query = v.trim()),
         ),
-        if (AppConfig.isLocal) ...[
-          const SizedBox(height: 8),
+        const SizedBox(height: 12),
+        if (q.isNotEmpty) ...[
+          if (found.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('Nothing called “$_query”. Try another word.', textAlign: TextAlign.center, style: TextStyle(color: Look.of(context).mute)),
+            )
+          else
+            Card(child: Column(children: [for (final x in found) _row(context, x)])),
+        ] else ...[
           Card(
-            color: context.isPro ? null : Theme.of(context).colorScheme.tertiaryContainer,
             child: ListTile(
-              leading: const Icon(Icons.workspace_premium_outlined),
-              title: Text(context.isPro ? 'Finverse Pro is on' : 'Upgrade to Finverse Pro', style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(context.isPro ? 'Every feature unlocked' : 'Automatic tracking, wealth, insights, no limits'),
+              leading: CircleAvatar(child: Text(state.displayName.isNotEmpty ? state.displayName[0].toUpperCase() : '?')),
+              title: Text(state.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              subtitle: Text(state.isLocal ? 'Name, income, savings target, app lock' : state.user?['email']?.toString() ?? ''),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => openUpgrade(context),
+              onTap: () => _push(context, const ProfileScreen()),
             ),
           ),
-        ],
-        const SectionHeader('Settings'),
-        Card(
-          child: Column(children: [
-            if (context.services.backup != null)
-              _item(context, Icons.backup_outlined, 'Backup & export', 'Google Drive, backup file, Excel / CSV / PDF', const BackupScreen())
-            else
-              _item(context, Icons.table_view_outlined, 'Export', 'Excel, CSV or PDF', const ExportScreen()),
+          if (AppConfig.isLocal) ...[
+            const SizedBox(height: 8),
+            Card(
+              color: context.isPro ? null : Theme.of(context).colorScheme.tertiaryContainer,
+              child: ListTile(
+                leading: const Icon(Icons.workspace_premium_outlined),
+                title: Text(context.isPro ? 'Finverse Pro is on' : 'Upgrade to Finverse Pro', style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(context.isPro ? 'Every feature unlocked' : 'Automatic tracking, wealth, insights, no limits'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openUpgrade(context),
+              ),
+            ),
+          ],
+          for (final (title, hint, items) in groups)
+            if (items.isNotEmpty) _group(context, title, hint, [for (final x in items) _row(context, x)]),
+          _group(context, 'Settings', 'How the app looks and behaves', [
             if (context.watch<InsightAlerts?>() != null)
-              _item(context, Icons.notifications_outlined, 'Notifications', 'Alerts and reminders', const NotificationSettingsScreen()),
+              _row(context, (icon: Icons.notifications_outlined, title: 'Notifications', subtitle: 'Alerts and reminders', page: const NotificationSettingsScreen(), pro: null)),
             ListTile(
               leading: const Icon(Icons.palette_outlined),
               title: const Text('Theme'),
               trailing: SegmentedButton<ThemeMode>(
                 showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto, size: 18)),
-                  ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined, size: 18)),
-                  ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined, size: 18)),
+                  ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto, size: 18), tooltip: 'Same as phone'),
+                  ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined, size: 18), tooltip: 'Light'),
+                  ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined, size: 18), tooltip: 'Dark'),
                 ],
                 selected: {state.themeMode},
                 onSelectionChanged: (s) => context.read<AppState>().setThemeMode(s.first),
@@ -98,11 +185,22 @@ class MoreScreen extends StatelessWidget {
             SwitchListTile(
               secondary: const Icon(Icons.visibility_off_outlined),
               title: const Text('Hide amounts'),
+              subtitle: const Text('Shows •••• instead of numbers'),
               value: state.hideAmounts,
               onChanged: (_) => context.read<AppState>().toggleHideAmounts(),
             ),
+            if (prefs != null)
+              ListTile(
+                leading: const Icon(Icons.tips_and_updates_outlined),
+                title: const Text('Show the tips again'),
+                subtitle: const Text('Brings back Get started on Home and the story hints'),
+                onTap: () async {
+                  await prefs.resetTips();
+                  if (context.mounted) context.showSnack('Tips are back. Open Home to see them.');
+                },
+              ),
             if (ProStatus.devTools && state.isLocal)
-              _item(context, Icons.developer_mode_outlined, 'Developer', 'Pretend Pro on / off (test builds only)', const DeveloperScreen()),
+              _row(context, (icon: Icons.developer_mode_outlined, title: 'Developer', subtitle: 'Pretend Pro on / off (test builds only)', page: const DeveloperScreen(), pro: null)),
             if (!state.isLocal)
               ListTile(
                 leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
@@ -113,64 +211,14 @@ class MoreScreen extends StatelessWidget {
                 },
               ),
           ]),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: ExpansionTile(
-            shape: const Border(),
-            leading: const Icon(Icons.apps),
-            title: const Text('All features'),
-            subtitle: const Text('Everything in one list'),
-            children: [
-        const _Label('Money'),
-        Column(children: [
-            if (context.services.capture != null)
-              _item(context, Icons.inbox_outlined, 'Review inbox', 'Payments from bank SMS, UPI apps and screenshots', const ReviewInboxScreen()),
-            if (context.services.capture != null)
-              _item(context, Icons.auto_awesome_outlined, 'Auto-categorise rules', 'What Finverse learned from your choices', const CaptureRulesScreen(), pro: ProFeature.rules),
-            if (context.services.capture != null)
-              _item(context, Icons.label_outline, 'Categories', 'Add your own categories and subcategories', const CategoriesScreen()),
-            if (context.services.insights != null)
-              _item(context, Icons.insights_outlined, 'Insights', 'Budget alerts, unusual payments, bills due', const InsightsScreen(), pro: ProFeature.insights),
-            if (context.services.insights != null)
-              _item(context, Icons.query_stats, 'Trends & comparisons', 'Month by month, categories, wealth growth', const TrendsScreen(), pro: ProFeature.trends),
-            _item(context, Icons.event_repeat, 'Bills & recurring', 'Rent, EMIs, subscriptions, salary', const SchedulesScreen()),
-            _item(context, Icons.upload_file, 'Import', 'Bank statements & broker holdings', const ImportScreen(), pro: ProFeature.import),
-            _item(context, Icons.receipt_outlined, 'Income tax estimate', 'Old vs new regime (India)', const TaxScreen(), pro: ProFeature.tax),
-          ]),
-        const _Label('Plan'),
-        Column(children: [
-            // No AI chat in the phone-only version: nothing leaves the phone.
-            if (!AppConfig.isLocal) _item(context, Icons.auto_awesome, 'AI advisor', 'Ask about your finances', const AiAdvisorScreen()),
-            _item(context, Icons.monitor_heart_outlined, 'Financial health', 'Emergency fund, cover, debt ratio', const EssentialsScreen(), pro: ProFeature.health),
-            _item(context, Icons.fact_check_outlined, 'Financial check-up', '15 questions, personalised next steps', const AssessmentScreen(), pro: ProFeature.checkup),
-            _item(context, Icons.credit_card_outlined, 'Debts & loans', 'Balances and payoff plans', const DebtsScreen(), pro: ProFeature.debts),
-            _item(context, Icons.health_and_safety_outlined, 'Insurance', 'Policies, cover and renewals', const InsuranceScreen(), pro: ProFeature.insurance),
-            _item(context, Icons.calculate_outlined, 'Calculators', 'SIP, EMI, FIRE and more', const CalculatorsScreen()),
-            _item(context, Icons.school_outlined, 'Learn', 'Money basics and glossary', const LearnScreen()),
-          ]),
-            ],
+          const SizedBox(height: 16),
+          Text(
+            state.isLocal ? 'Finverse mobile • offline, data stays on this phone' : 'Finverse mobile • ${Uri.parse(AppConfig.apiBaseUrl).host}',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          state.isLocal ? 'Finverse mobile • offline, data stays on this phone' : 'Finverse mobile • ${Uri.parse(AppConfig.apiBaseUrl).host}',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.outline),
-        ),
+        ],
       ]),
     );
   }
-}
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 2),
-        child: Align(alignment: Alignment.centerLeft, child: Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: Look.of(context).mute))),
-      );
 }

@@ -116,6 +116,17 @@ class UiPrefs extends ChangeNotifier {
     }
   }
 
+  /// Shows Get started and the one-time hints again.
+  Future<void> resetTips() async {
+    done = {};
+    notifyListeners();
+    try {
+      await _storage.delete(key: _doneKey);
+    } catch (_) {
+      // Nothing to clear.
+    }
+  }
+
   Future<void> markSeen(String id) async {
     if (!seen.add(id)) return;
     // Only the latest matter: old ids never come back.
