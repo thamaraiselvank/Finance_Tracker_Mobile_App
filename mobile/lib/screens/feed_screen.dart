@@ -148,7 +148,7 @@ class _FeedScreenState extends State<FeedScreen> {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const CircleAvatar(radius: 38, backgroundColor: Look.sun, child: Icon(Icons.check_rounded, size: 44, color: Look.onSun)),
+              CircleAvatar(radius: 38, backgroundColor: Look.sun, child: Icon(Icons.check_rounded, size: 44, color: Look.onSun)),
               const SizedBox(height: 22),
               Text('You’re up to date', textAlign: TextAlign.center, style: figure(38, color: Colors.white)),
               const SizedBox(height: 24),

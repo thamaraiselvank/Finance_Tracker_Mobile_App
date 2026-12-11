@@ -11,6 +11,7 @@ import 'package:finance_tracker_mobile/screens/goal_tank.dart';
 import 'package:finance_tracker_mobile/screens/home_shell.dart';
 import 'package:finance_tracker_mobile/screens/review_inbox_screen.dart';
 import 'package:finance_tracker_mobile/screens/story_screen.dart';
+import 'package:finance_tracker_mobile/screens/themes_screen.dart';
 import 'package:finance_tracker_mobile/services/services.dart';
 import 'package:finance_tracker_mobile/widgets/pieces.dart';
 import 'package:flutter/services.dart';
@@ -209,6 +210,63 @@ void main() {
       expect(find.text('Left'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Where your money went'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Where your money went'), findsOneWidget);
+    });
+
+    testWidgets('every colour theme opens Home in light and dark', (t) async {
+      addTearDown(() => Palette.skin = Skins.lime);
+      for (final skin in Skins.all) {
+        Palette.skin = skin;
+        for (final b in Brightness.values) {
+          await show(t, HomeShell(key: UniqueKey()), brightness: b);
+          expect(t.takeException(), isNull, reason: '${skin.name} $b');
+        }
+      }
+    });
+
+    testWidgets('Colour themes: free ones apply, Pro ones ask first', (t) async {
+      final state = AppState(s.auth);
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 2.75;
+      addTearDown(t.view.reset);
+      Future<void> open({required bool pro}) async {
+        await t.pumpWidget(MultiProvider(
+          key: UniqueKey(),
+          providers: [
+            Provider<Services>.value(value: s),
+            ChangeNotifierProvider.value(value: state),
+            ChangeNotifierProvider(create: (_) => ProStatus(forced: pro)),
+          ],
+          child: MaterialApp(theme: buildTheme(Brightness.light), home: const ThemesScreen()),
+        ));
+        await t.pumpAndSettle();
+      }
+
+      await open(pro: false);
+      expect(find.text('Midnight & Electric Lime'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Lavender Cloud'), 200, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(find.text('Lavender Cloud'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Lavender Cloud'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('part of Finverse Pro'), findsOneWidget);
+      await t.tap(find.text('Not now'));
+      await t.pumpAndSettle();
+      expect(state.skinId, 'lime');
+      await t.scrollUntilVisible(find.text('Swiss Monochrome'), -200, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(find.text('Swiss Monochrome'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Swiss Monochrome'));
+      await t.pumpAndSettle();
+      expect(state.skinId, 'swiss');
+
+      await open(pro: true);
+      await t.scrollUntilVisible(find.text('Obsidian & Cyan'), 200, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(find.text('Obsidian & Cyan'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Obsidian & Cyan'));
+      await t.pumpAndSettle();
+      expect(state.skinId, 'cyan');
+      expect(t.takeException(), isNull);
     });
 
     testWidgets('profile and inbox open from the top', (t) async {

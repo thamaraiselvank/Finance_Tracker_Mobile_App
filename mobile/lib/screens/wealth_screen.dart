@@ -313,7 +313,7 @@ class _PassiveIncomeCard extends StatelessWidget {
                           },
                           child: const Text('Received'),
                         )
-                      : Text('+${c(o['amount'])}', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.income)),
+                      : Text('+${c(o['amount'])}', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.income)),
                 );
               }),
           ],

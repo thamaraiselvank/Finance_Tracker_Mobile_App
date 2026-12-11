@@ -145,8 +145,17 @@ words, Get started checklist kept in `UiPrefs.done`, section hints via `SectionH
 Money → Activity has a free custom date range; Instagram-style story rings and slide between stories,
 Jail story; Impulse Jail nudges with Buy it / Let it go notification buttons (`jail:<id>|buy`,
 `InsightAlerts.targetOf`, `decideJailItem`); FD/RD calculators (`calculateFd/Rd`, phone-only maths) and
-EMI loan-type presets; Profile page in groups with search. Colour theme not chosen yet (options page sent).
-Build Finverse UI with a higher `--build-number` each time (last: 6).
+EMI loan-type presets; Profile page in groups with search.
+**Colour themes** (Dec 2026): `core/theme.dart` has 7 `Skins` (lime = default and free, swiss = free; lavender,
+graphite, amethyst, cyan, cobalt = Pro, `ProFeature.themes`), each a light and dark `Look` (a ThemeExtension).
+Shared rules: background #F6F7F9 / #0E0F13, cards #FFFFFF / #181A20, text #14161C / #F2F3F5, money in #15803D /
+out #DC2626 in light (dark uses #4ADE80 / #F87171, warning #B45309 / #FBBF24 for readability), 60–30–10 rule.
+`AppColors.*` and `Look.sun` are getters on `Palette` (set in `FinverseApp`: skin, and brightness in
+`MaterialApp.builder`), so they cannot be used in `const` expressions. Lime is never text on white. Choice saved in
+`AppState.skinId`; `effectiveSkin` falls back to lime without Pro. Screen: `themes_screen.dart` (Profile → Colour
+theme). `test/core/theme_contrast_test.dart` checks 4.5:1 contrast for every text/background pair: run it after any
+colour change. Use `textOn(color)` for text on a coloured block.
+Build Finverse UI with a higher `--build-number` each time (last: 7).
 Work now continues on `local-first`.
 
 Run `git log --stat` for the details. The commit messages describe each feature.

@@ -104,8 +104,8 @@ class _SpendHeroState extends State<SpendHero> {
                 Flexible(child: Text(DateFormat('EEE, d MMM').format(now), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: look.heroMute, fontSize: 13))),
                 if (streak >= 2) ...[
                   const SizedBox(width: 8),
-                  const Icon(Icons.local_fire_department, size: 15, color: Look.sun),
-                  Flexible(child: Text('$streak days', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Look.sun, fontSize: 13, fontWeight: FontWeight.w700))),
+                  Icon(Icons.local_fire_department, size: 15, color: Look.sun),
+                  Flexible(child: Text('$streak days', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Look.sun, fontSize: 13, fontWeight: FontWeight.w700))),
                 ],
               ]),
               Text('${_greeting(now)}, ${state.displayName.split(' ').first}',

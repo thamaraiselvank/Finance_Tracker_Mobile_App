@@ -647,7 +647,7 @@ class _ResultView extends StatelessWidget {
             ...strengths.map(
               (s) => ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(
+                leading: Icon(
                   Icons.check_circle,
                   color: AppColors.income,
                 ),

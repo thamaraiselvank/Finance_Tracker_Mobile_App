@@ -79,7 +79,7 @@ List<Story> buildStories({
         label: 'Last week',
         title: 'Last week',
         icon: Icons.calendar_view_week_outlined,
-        color: AppColors.brand,
+        color: Look.light.hero,
         load: (s) => _week(s, monday),
       ),
     if (hasLastMonth)
@@ -148,7 +148,8 @@ String _m(BuildContext c, double v, {bool compact = false}) {
 Widget _col(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: children);
 
 /// A line, a big number, and a note or two.
-StoryPage _numberPage(Color bg, {required String lead, required double value, List<String Function(BuildContext)> notes = const [], Color number = Look.sun, String Function(BuildContext, double)? text}) {
+StoryPage _numberPage(Color bg, {required String lead, required double value, List<String Function(BuildContext)> notes = const [], Color? number, String Function(BuildContext, double)? text}) {
+  number ??= Look.sun;
   final fg = bg == Look.sun ? Look.onSun : (bg == Look.coral ? Look.onCoral : Colors.white);
   return StoryPage(
     bg,
@@ -228,7 +229,7 @@ StoryPage _listPage(Color bg, Color fg, String lead, List<({String name, String 
     );
 
 const _barColors = [Color(0xFF0B4F49), Color(0xFF17407F), Color(0xFFB8462E), Color(0xFF7A5A00), Color(0xFF4D6662)];
-const _lightBars = [Look.sun, Look.coral, Color(0xFF8FE0C4), Color(0xFF9FC3F5), Color(0xFFFFE8B0), Color(0xFFCDB9F2), Color(0xFFBFDDD1)];
+List<Color> get _lightBars => [Look.sun, Look.coral, Color(0xFF8FE0C4), Color(0xFF9FC3F5), Color(0xFFFFE8B0), Color(0xFFCDB9F2), Color(0xFFBFDDD1)];
 
 Future<List<StoryPage>> _today(Services s, DateTime now, MonthPace pace, List<Entry> dueSoon) async {
   final y = DateTime(now.year, now.month, now.day - 1);
@@ -243,7 +244,7 @@ Future<List<StoryPage>> _today(Services s, DateTime now, MonthPace pace, List<En
       ])
     else
       StoryPage(Look.light.hero, Colors.white, (c) => _col([
-            const Icon(Icons.spa_outlined, size: 72, color: Look.sun),
+            Icon(Icons.spa_outlined, size: 72, color: Look.sun),
             const SizedBox(height: 18),
             Text('Nothing spent yesterday', style: figure(46, color: Colors.white)),
             const SizedBox(height: 14),
@@ -290,7 +291,7 @@ Future<List<StoryPage>> _jail(Services s, Json summary, DateTime now) async {
       ]),
     if (waiting.any((i) => i['free'] == true))
       StoryPage(Look.sun, Look.onSun, (c) => _col([
-            const Icon(Icons.lock_open_rounded, size: 64, color: Look.onSun),
+            Icon(Icons.lock_open_rounded, size: 64, color: Look.onSun),
             const SizedBox(height: 16),
             Text('Time to decide', style: figure(46, color: Look.onSun)),
             const SizedBox(height: 12),
@@ -427,7 +428,7 @@ StoryPage _hoursPage(MonthStory story, double hourly, double hoursPerWeek) {
 StoryPage _roastPage(MonthStory story) => StoryPage(_rust, Colors.white, (c) {
       final lines = roastLines(story, (v) => _m(c, v));
       return _col([
-        const Row(children: [
+        Row(children: [
           Icon(Icons.local_fire_department, color: Look.sun, size: 34),
           SizedBox(width: 8),
           Text('Roast time', style: _lead),
@@ -571,7 +572,7 @@ class _SharePageState extends State<_SharePage> {
           child: FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: Look.sun, foregroundColor: Look.onSun, padding: const EdgeInsets.symmetric(vertical: 16)),
             onPressed: _busy ? null : _share,
-            icon: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Look.onSun)) : const Icon(Icons.ios_share),
+            icon: _busy ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Look.onSun)) : const Icon(Icons.ios_share),
             label: const Text('Share my Wrapped', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
         ),
@@ -614,7 +615,7 @@ class _ChallengePage extends StatelessWidget {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: isChosen(c) ? Colors.white : Look.onCoral),
                 ),
               ),
-              if (isChosen(c)) const Icon(Icons.check_circle, color: Look.sun),
+              if (isChosen(c)) Icon(Icons.check_circle, color: Look.sun),
             ]),
           ),
         ),
@@ -746,7 +747,7 @@ class StoryRing extends StatefulWidget {
   final Color gap, seenColor;
   final Widget child;
 
-  static const colors = [Look.sun, Color(0xFFFF8A3D), Color(0xFFFF4F7B), Color(0xFFB45CFF), Color(0xFF5AC8FA), Look.sun];
+  static const colors = [Color(0xFFFFD166), Color(0xFFFF8A3D), Color(0xFFFF4F7B), Color(0xFFB45CFF), Color(0xFF5AC8FA), Color(0xFFFFD166)];
 
   @override
   State<StoryRing> createState() => _StoryRingState();
@@ -961,7 +962,7 @@ class _StoryViewerState extends State<StoryViewer> with SingleTickerProviderStat
         color: Look.light.hero,
         child: SafeArea(
           child: Stack(children: [
-            Center(child: _failed ? const Text('Could not open this story.', style: TextStyle(color: Colors.white, fontSize: 17)) : const CircularProgressIndicator(color: Look.sun)),
+            Center(child: _failed ? const Text('Could not open this story.', style: TextStyle(color: Colors.white, fontSize: 17)) : CircularProgressIndicator(color: Look.sun)),
             Align(alignment: Alignment.topRight, child: IconButton(tooltip: 'Close', color: Colors.white, onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.close))),
           ]),
         ),

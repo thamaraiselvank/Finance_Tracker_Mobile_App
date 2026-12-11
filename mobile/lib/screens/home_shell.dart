@@ -103,7 +103,6 @@ class BottomTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     Widget tab(int i, IconData icon, IconData selectedIcon, String label) {
       final on = i == index;
       final color = on ? look.navOn : look.mute;
@@ -122,7 +121,7 @@ class BottomTabs extends StatelessWidget {
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 padding: EdgeInsets.symmetric(horizontal: on ? 18 : 10, vertical: 4),
-                decoration: ShapeDecoration(color: on ? (dark ? look.heroSoft : const Color(0xFFCFE8DF)) : Colors.transparent, shape: const StadiumBorder()),
+                decoration: ShapeDecoration(color: on ? look.navPill : Colors.transparent, shape: const StadiumBorder()),
                 child: Icon(on ? selectedIcon : icon, color: color, size: 24),
               ),
               const SizedBox(height: 3),

@@ -364,12 +364,12 @@ class _Cell extends StatelessWidget {
           const SizedBox(height: 6),
           Text('Free in ${waitLeft(release.difference(now))}', style: TextStyle(fontSize: 13, color: look.mute)),
         ] else ...[
-          const Text('Time’s up. Do you still want it?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Look.onSun)),
+          Text('Time’s up. Do you still want it?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Look.onSun)),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.income, foregroundColor: Colors.white),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.income, foregroundColor: textOn(AppColors.income)),
                 onPressed: onLetGo,
                 icon: const Icon(Icons.lock_open),
                 label: const Text('Let it go'),
@@ -378,7 +378,7 @@ class _Cell extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: Look.onSun, side: const BorderSide(color: Look.onSun)),
+                style: OutlinedButton.styleFrom(foregroundColor: Look.onSun, side: BorderSide(color: Look.onSun)),
                 onPressed: onBought,
                 child: const Text('I’ll buy it'),
               ),

@@ -78,7 +78,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
               const SectionHeader('Coverage gaps'),
               ...gaps.map((g) => Card(
                     margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(leading: const Icon(Icons.warning_amber_rounded, color: AppColors.warning), title: Text(g)),
+                    child: ListTile(leading: Icon(Icons.warning_amber_rounded, color: AppColors.warning), title: Text(g)),
                   )),
             ],
             if (d.policies.isEmpty)

@@ -75,7 +75,7 @@ class CashFlow extends StatelessWidget {
     return Column(children: [
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          half('Earned', income, incomeNote, Icons.south_west, AppColors.brand, Colors.white),
+          half('Earned', income, incomeNote, Icons.south_west, look.hero, Colors.white),
           const SizedBox(width: 12),
           half('Spent', expense, expenseNote, Icons.north_east, Look.coral, Look.onCoral),
         ]),
@@ -169,7 +169,7 @@ class _MonthBarsState extends State<MonthBars> {
                   child: Column(children: [
                     SizedBox(
                       height: 120,
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [bar(toDouble(x['income']), AppColors.brand, k), bar(toDouble(x['expense']), Look.coral, k)]),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [bar(toDouble(x['income']), AppColors.income, k), bar(toDouble(x['expense']), Look.coral, k)]),
                     ),
                     const SizedBox(height: 6),
                     FittedBox(child: Text('${x['label']}', style: TextStyle(fontSize: 13, fontWeight: k == i ? FontWeight.w700 : FontWeight.w500))),
@@ -180,7 +180,7 @@ class _MonthBarsState extends State<MonthBars> {
         ]),
         const SizedBox(height: 14),
         Row(children: [
-          fact('Earned', m['income'], AppColors.brand),
+          fact('Earned', m['income'], AppColors.income),
           fact('Spent', m['expense'], Look.coral),
           fact('Saved', m['saved'], toDouble(m['saved']) >= 0 ? AppColors.income : AppColors.expense),
         ]),

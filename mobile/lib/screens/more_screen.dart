@@ -29,6 +29,7 @@ import 'profile_screen.dart';
 import 'review_inbox_screen.dart';
 import 'schedules_screen.dart';
 import 'tax_screen.dart';
+import 'themes_screen.dart';
 import 'trends_screen.dart';
 
 /// One row of the Profile page.
@@ -170,7 +171,7 @@ class _MoreScreenState extends State<MoreScreen> {
               _row(context, (icon: Icons.notifications_outlined, title: 'Notifications', subtitle: 'Alerts and reminders', page: const NotificationSettingsScreen(), pro: null)),
             ListTile(
               leading: const Icon(Icons.palette_outlined),
-              title: const Text('Theme'),
+              title: const Text('Light or dark'),
               trailing: SegmentedButton<ThemeMode>(
                 showSelectedIcon: false,
                 segments: const [
@@ -181,6 +182,13 @@ class _MoreScreenState extends State<MoreScreen> {
                 selected: {state.themeMode},
                 onSelectionChanged: (s) => context.read<AppState>().setThemeMode(s.first),
               ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.color_lens_outlined),
+              title: const Text('Colour theme'),
+              subtitle: Text(effectiveSkin(state.skinId, pro: context.watch<ProStatus?>()?.isPro ?? true).name),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _push(context, const ThemesScreen()),
             ),
             SwitchListTile(
               secondary: const Icon(Icons.visibility_off_outlined),

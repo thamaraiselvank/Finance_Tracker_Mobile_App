@@ -98,7 +98,7 @@ class _GoalTankState extends State<GoalTank> {
                   right: 0,
                   bottom: 0,
                   height: box.maxHeight * v,
-                  child: DecoratedBox(decoration: BoxDecoration(color: color, border: v > 0 ? const Border(top: BorderSide(color: Look.sun, width: 4)) : null)),
+                  child: DecoratedBox(decoration: BoxDecoration(color: color, border: v > 0 ? Border(top: BorderSide(color: Look.sun, width: 4)) : null)),
                 ),
               ),
               Positioned(

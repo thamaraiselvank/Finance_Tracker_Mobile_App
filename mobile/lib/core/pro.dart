@@ -82,6 +82,7 @@ enum ProFeature {
   goals('Goals', 'Save for a house, a trip or retirement and track progress.'),
   calculators('All calculators', 'CAGR and FIRE (early retirement) calculators.'),
   exportFormats('Excel & PDF export', 'Spreadsheet and printable reports for any period.'),
+  themes('All colour themes', 'Lavender Cloud, Graphite & Ice Blue, Royal Amethyst, Obsidian & Cyan and Cobalt & Butter Yellow, each in light and dark.'),
   heatmap('Full-year spending calendar', 'Every day of the past year in one picture, your longest no-spend run and your costliest weekday.'),
   autoBackup('Automatic backup', 'Encrypted backup to your Google Drive every day or week.'),
   unlimited('No limits', 'Unlimited accounts, budgets, bills, categories, Impulse Jail and automatic payments.');
@@ -206,6 +207,7 @@ class UpgradeScreen extends StatelessWidget {
     'SIP, lumpsum, EMI, FD and RD calculators',
     'App lock, encrypted data, backup & restore',
     'CSV export',
+    'Two colour themes: Midnight & Electric Lime and Swiss Monochrome',
   ];
 
   @override

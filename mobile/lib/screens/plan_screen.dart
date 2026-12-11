@@ -93,7 +93,7 @@ class PlanScreenState extends State<PlanScreen> {
                   label: 'Emergency fund',
                   value: h.isEmpty ? '–' : '${runway.toStringAsFixed(1)} months',
                   note: 'Aim for 6 months of expenses',
-                  bg: const Color(0xFF0B5B4F),
+                  bg: Look.of(context).hero,
                   fg: Colors.white,
                   progress: h.isEmpty ? null : runway / 6,
                   onTap: () => open(const EssentialsScreen(), pro: ProFeature.health),
@@ -116,7 +116,7 @@ class PlanScreenState extends State<PlanScreen> {
                     child: Block(
                       onTap: () => open(const InsuranceScreen(), pro: ProFeature.insurance),
                       child: Row(children: [
-                        const Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+                        Icon(Icons.warning_amber_rounded, color: AppColors.warning),
                         const SizedBox(width: 12),
                         Expanded(child: Text(g, style: const TextStyle(fontSize: 15))),
                       ]),

@@ -282,7 +282,7 @@ class _ImportScreenState extends State<ImportScreen> {
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text('Only the first ${_rows.length} of ${toInt(_parsed!['parsed_rows_count'])} rows can be imported at once.',
-              style: const TextStyle(color: AppColors.warning)),
+              style: TextStyle(color: AppColors.warning)),
         ),
       const SizedBox(height: 10),
       StatGrid(children: [
@@ -419,11 +419,11 @@ class _ImportScreenState extends State<ImportScreen> {
                         style: theme.textTheme.bodySmall),
                   ),
                 if (_parsed!['review_notice'] != null)
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text(_parsed!['review_notice'].toString(), style: const TextStyle(color: AppColors.warning))),
+                  Padding(padding: const EdgeInsets.only(top: 6), child: Text(_parsed!['review_notice'].toString(), style: TextStyle(color: AppColors.warning))),
                 if (_unresolved.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text('${_unresolved.length} rows need your review (marked orange). Tap a row to check it, or untick it to skip.', style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600)),
+                    child: Text('${_unresolved.length} rows need your review (marked orange). Tap a row to check it, or untick it to skip.', style: TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600)),
                   ),
                 const SizedBox(height: 8),
                 Card(

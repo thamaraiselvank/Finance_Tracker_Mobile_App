@@ -102,14 +102,21 @@ class FinverseApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    // A Pro theme falls back to the default when Pro is off.
+    final skin = effectiveSkin(state.skinId, pro: context.watch<ProStatus?>()?.isPro ?? true);
+    Palette.skin = skin;
     return MaterialApp(
       navigatorKey: navigatorKey,
       title: 'Finverse',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(Brightness.light, skin),
+      darkTheme: buildTheme(Brightness.dark, skin),
       themeMode: state.themeMode,
-      builder: lock == null ? null : (context, child) => AppLockGate(lock: lock!, child: child!),
+      builder: (context, child) {
+        // Light or dark is known only here; shared colour names follow it.
+        Palette.brightness = Theme.of(context).brightness;
+        return lock == null ? child! : AppLockGate(lock: lock!, child: child!);
+      },
       home: switch (state.status) {
         AuthStatus.loading => const _Splash(),
         AuthStatus.signedOut => const AuthScreen(),

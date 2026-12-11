@@ -538,7 +538,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                 ),
               ),
               if (!_selecting) ...[
-                const Icon(Icons.swipe_right_alt, size: 18, color: AppColors.income),
+                Icon(Icons.swipe_right_alt, size: 18, color: AppColors.income),
                 Text(' add  ', style: theme.textTheme.bodySmall),
                 Icon(Icons.swipe_left_alt, size: 18, color: theme.colorScheme.outline),
                 Text(' ignore', style: theme.textTheme.bodySmall),
@@ -853,7 +853,7 @@ class _BigCard extends StatelessWidget {
                       style: figure(58, color: transfer ? AppColors.info : (into ? AppColors.income : look.ink)),
                     ),
                   ),
-                  if (transfer) const Text('own money', style: TextStyle(color: AppColors.info, fontWeight: FontWeight.w600)),
+                  if (transfer) Text('own money', style: TextStyle(color: AppColors.info, fontWeight: FontWeight.w600)),
                 ]),
               ),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -952,7 +952,7 @@ class _SwipeBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = armed ? Colors.white : color;
+    final fg = armed ? textOn(color) : color;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       margin: const EdgeInsets.only(bottom: 10),
@@ -988,7 +988,7 @@ class _CaughtUp extends StatelessWidget {
           duration: const Duration(milliseconds: 700),
           curve: Curves.elasticOut,
           builder: (_, v, child) => Transform.scale(scale: v, child: child),
-          child: const CircleAvatar(
+          child: CircleAvatar(
             radius: 34,
             backgroundColor: Look.sun,
             child: Icon(Icons.check_rounded, size: 40, color: Look.onSun),

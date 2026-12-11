@@ -12,7 +12,7 @@ import '../widgets/pieces.dart';
 
 const _bronze = Color(0xFFD08B4F);
 const _silver = Color(0xFFB7C3CF);
-const _gold = Look.sun;
+const _gold = Color(0xFFFFD166);
 const _badgeBg = Color(0xFF3B2763);
 
 Color levelColor(int level, Look look) => switch (level) { 1 => _bronze, 2 => _silver, 3 => _gold, _ => look.track };
@@ -178,7 +178,7 @@ class _BadgeTile extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _Medal(def: def, level: level, size: 54),
           const Spacer(),
-          if (badge['new'] == true) const Text('NEW', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.income)),
+          if (badge['new'] == true) Text('NEW', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.income)),
         ]),
         const SizedBox(height: 10),
         Text(def.title, maxLines: 2, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.2)),

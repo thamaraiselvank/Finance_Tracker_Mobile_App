@@ -258,7 +258,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 label: 'Goals',
                 value: goalTarget > 0 ? percent(goalCurrent / goalTarget * 100, digits: 0) : 'None yet',
                 note: '${toInt(d.goals['active_goals'])} active · ${toInt(d.goals['completed_goals'])} done',
-                bg: const Color(0xFF0B5B4F),
+                bg: Look.of(context).hero,
                 fg: Colors.white,
                 progress: goalTarget > 0 ? goalCurrent / goalTarget : null,
                 onTap: () => widget.onNavigate(3),
@@ -289,7 +289,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               const SectionHeader('Needs attention'),
               ...gaps.take(3).map((g) => Card(
                     margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(leading: const Icon(Icons.warning_amber_rounded, color: AppColors.warning), title: Text(g)),
+                    child: ListTile(leading: Icon(Icons.warning_amber_rounded, color: AppColors.warning), title: Text(g)),
                   )),
             ],
             SectionHeader('Recent activity', trailing: TextButton(onPressed: () => widget.onNavigate(1), child: const Text('See all'))),
@@ -356,11 +356,11 @@ class _CaptureBanner extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(color: Look.onSun, fontWeight: FontWeight.w700, fontSize: 16)),
-              Text(subtitle, style: const TextStyle(color: Look.onSun, fontSize: 13)),
+              Text(title, style: TextStyle(color: Look.onSun, fontWeight: FontWeight.w700, fontSize: 16)),
+              Text(subtitle, style: TextStyle(color: Look.onSun, fontSize: 13)),
             ]),
           ),
-          const Icon(Icons.arrow_forward, color: Look.onSun),
+          Icon(Icons.arrow_forward, color: Look.onSun),
         ]),
       ),
     );
@@ -402,7 +402,7 @@ class _NetWorthCard extends StatelessWidget {
           ]),
           if (_growth(state) case final growth?) ...[
             const SizedBox(height: 12),
-            Text(growth, style: const TextStyle(color: Look.sun, fontWeight: FontWeight.w600, fontSize: 13)),
+            Text(growth, style: TextStyle(color: Look.sun, fontWeight: FontWeight.w600, fontSize: 13)),
           ],
         ]),
       ),
@@ -496,7 +496,7 @@ class _BillTicket extends StatelessWidget {
         SizedBox(
           width: 48,
           child: Column(children: [
-            Text(DateFormat('EEE').format(date).toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.expense)),
+            Text(DateFormat('EEE').format(date).toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.expense)),
             Text('${date.day}', style: figure(26, color: look.ink)),
           ]),
         ),
@@ -532,7 +532,7 @@ class _PaceTile extends StatelessWidget {
     if (limit == null) {
       return Block(
         onTap: () => showLimitSheet(context, pace),
-        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Icon(Icons.speed_outlined, size: 28, color: AppColors.brand),
           SizedBox(height: 10),
           Text('Set a monthly limit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),

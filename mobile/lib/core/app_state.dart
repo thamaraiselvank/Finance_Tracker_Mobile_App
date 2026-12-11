@@ -20,10 +20,14 @@ class AppState extends ChangeNotifier {
 
   static const _userKey = 'finverse_user';
   static const _themeKey = 'finverse_theme';
+  static const _skinKey = 'finverse_skin';
 
   AuthStatus status = AuthStatus.loading;
   Map<String, dynamic>? user;
   ThemeMode themeMode = ThemeMode.system;
+
+  /// The colour theme picked (Skin id); see [Skins].
+  String skinId = 'lime';
   bool hideAmounts = false;
   String? sessionMessage;
 
@@ -59,6 +63,7 @@ class AppState extends ChangeNotifier {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    skinId = await _storage.read(key: _skinKey) ?? 'lime';
 
     final hasSession = await auth.restoreSession();
     if (isLocal) {
@@ -140,6 +145,12 @@ class AppState extends ChangeNotifier {
       key: _themeKey,
       value: switch (mode) { ThemeMode.light => 'light', ThemeMode.dark => 'dark', _ => 'system' },
     );
+  }
+
+  Future<void> setSkin(String id) async {
+    skinId = id;
+    notifyListeners();
+    await _storage.write(key: _skinKey, value: id);
   }
 
   void toggleHideAmounts() {

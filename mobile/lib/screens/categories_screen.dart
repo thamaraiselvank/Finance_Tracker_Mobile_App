@@ -461,8 +461,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       : Chip(label: Text(s['name'].toString())),
                 ActionChip(
                   backgroundColor: Look.sun,
-                  avatar: const Icon(Icons.add, size: 18, color: Look.onSun),
-                  label: const Text('Subcategory', style: TextStyle(color: Look.onSun)),
+                  avatar: Icon(Icons.add, size: 18, color: Look.onSun),
+                  label: Text('Subcategory', style: TextStyle(color: Look.onSun)),
                   onPressed: () async {
                     if (await newSubcategory(context, c) != null && mounted) await _reload();
                   },

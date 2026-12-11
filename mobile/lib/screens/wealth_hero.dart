@@ -84,7 +84,7 @@ class _WealthHeroState extends State<WealthHero> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(when, style: TextStyle(color: look.wealthMute, fontSize: 15)),
             FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(m(value), maxLines: 1, style: figure(46, color: Colors.white))),
-            if (note.isNotEmpty) Text(note, style: const TextStyle(color: Look.sun, fontSize: 15, fontWeight: FontWeight.w600)),
+            if (note.isNotEmpty) Text(note, style: TextStyle(color: Look.sun, fontSize: 15, fontWeight: FontWeight.w600)),
           ]),
         ),
         if (chart) ...[

@@ -212,7 +212,7 @@ class _TaxResult extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${regime == 'new' ? 'New' : 'Old'} regime', style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (isBetter) const Text('Lower tax', style: TextStyle(color: AppColors.income, fontSize: 12, fontWeight: FontWeight.w600)),
+              if (isBetter) Text('Lower tax', style: TextStyle(color: AppColors.income, fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               FittedBox(child: Text(money.format(r['estimated_tax']), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
               const SizedBox(height: 6),
