@@ -23,6 +23,7 @@ import 'home_hero.dart';
 import 'impulse_jail_screen.dart';
 import 'story_screen.dart';
 import 'insurance_screen.dart';
+import 'profile_screen.dart';
 import 'schedules_screen.dart';
 
 class DashboardData {
@@ -153,7 +154,6 @@ class DashboardScreenState extends State<DashboardScreen> {
           final pace = MonthPace.of(now: now, expenses: d.monthTransactions, limit: monthlyLimit(context), occurrences: d.occurrences);
           final challenge = context.watch<UiPrefs?>()?.challenge;
           final due = _dueSoon(d.occurrences);
-          final bill = due.firstOrNull;
           final past = ((d.trends['months'] as List?) ?? const [])
               .cast<Map<String, dynamic>>()
               .where((m) => m['partial'] != true && (toDouble(m['income']) > 0 || toDouble(m['expense']) > 0))
@@ -172,28 +172,49 @@ class DashboardScreenState extends State<DashboardScreen> {
             hoursPerWeek: context.watch<UiPrefs?>()?.workHours ?? 48,
           );
 
+          final profileIncome = toDouble(state.user?['monthly_income']);
+          final hasAny = d.lastMonth.isNotEmpty || d.monthTransactions.isNotEmpty || recent.isNotEmpty;
+          final habits = IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                child: challenge != null && challenge.isFor(now)
+                    ? _ChallengeTile(challenge: challenge, pace: pace, expenses: d.monthTransactions)
+                    : _NoSpendTile(days: pace.noSpendDays),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: _PaceTile(pace: pace)),
+            ]),
+          );
+
+          // Read top to bottom like a story: what needs doing, where the
+          // money went, which days were costly, what to watch, what is due,
+          // habits, then the bigger picture.
           final body = <Widget>[
             const SizedBox(height: 16),
             const _CaptureBanner(),
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(
-                  child: challenge != null && challenge.isFor(now)
-                      ? _ChallengeTile(challenge: challenge, pace: pace, expenses: d.monthTransactions)
-                      : _NoSpendTile(days: pace.noSpendDays),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: _PaceTile(pace: pace)),
-              ]),
-            ),
-            if (bill != null) ...[const SizedBox(height: 12), _BillTicket(bill: bill, onPaid: reload)],
-            const SectionHeader('Spending calendar'),
+            _GetStarted(hasIncome: profileIncome > 0, hasPayments: hasAny, pace: pace, onNavigate: widget.onNavigate, onReturn: reload),
+            if (d.monthTransactions.isNotEmpty) ...[
+              SectionHeader('Where your money went',
+                  hint: 'Your biggest spends this month, by category',
+                  trailing: TextButton(onPressed: () => widget.onNavigate(1), child: const Text('Breakdown'))),
+              TopSpending(transactions: d.monthTransactions, total: expense, onTap: () => widget.onNavigate(1)),
+            ],
+            const SectionHeader('Your spending days', hint: 'Darker days cost more. Green days had no spending.'),
             SpendCalendarCard(expenses: d.monthTransactions, now: now, onReturn: reload),
+            ForYou(insights: d.insights, onChanged: reload),
+            if (due.isNotEmpty) ...[
+              SectionHeader('Due this week',
+                  hint: 'Bills and EMIs coming up. Mark them paid when done.',
+                  trailing: TextButton(onPressed: () => openPage(context, const SchedulesScreen()), child: const Text('All bills'))),
+              for (final (i, o) in due.take(4).indexed) Padding(padding: EdgeInsets.only(bottom: i == due.length - 1 || i == 3 ? 0 : 10), child: _BillTicket(bill: o, onPaid: reload)),
+            ],
+            const SectionHeader('Your habits', hint: 'Small wins that keep the month on track'),
+            habits,
             if (d.impulse != null) ...[const SizedBox(height: 12), JailCard(summary: d.impulse!, onReturn: reload)],
             if (d.badges != null && d.badges!.isNotEmpty) ...[const SizedBox(height: 12), BadgesCard(list: d.badges!, onReturn: reload)],
-            const SizedBox(height: 12),
-            Pressable(onTap: () => widget.onNavigate(2), child: _NetWorthCard(wealth: d.wealth, trends: d.trends)),
-            SectionHeader('This month', trailing: d.trends.isEmpty ? null : TextButton(onPressed: openTrends, child: const Text('Compare'))),
+            SectionHeader('This month vs last',
+                hint: 'What came in, what went out and what you kept',
+                trailing: d.trends.isEmpty ? null : TextButton(onPressed: openTrends, child: const Text('Compare'))),
             CashFlow(
               income: income,
               expense: expense,
@@ -204,19 +225,12 @@ class DashboardScreenState extends State<DashboardScreen> {
               lastRate: lastRate,
               lastLabel: lastLabel,
             ),
-            ForYou(insights: d.insights, onChanged: reload),
             if (past.isNotEmpty) ...[
               SectionHeader('Previous months', trailing: TextButton(onPressed: openTrends, child: const Text('Trends'))),
               MonthBars(months: past),
             ],
-            if (d.monthTransactions.isNotEmpty) ...[
-              SectionHeader('Top spending', trailing: TextButton(onPressed: () => widget.onNavigate(1), child: const Text('Breakdown'))),
-              TopSpending(transactions: d.monthTransactions, total: expense, onTap: () => widget.onNavigate(1)),
-            ],
-            if (due.length > 1) ...[
-              SectionHeader('Also due this week', trailing: TextButton(onPressed: () => openPage(context, const SchedulesScreen()), child: const Text('All bills'))),
-              for (final o in due.skip(1).take(3)) Padding(padding: const EdgeInsets.only(bottom: 10), child: _BillTicket(bill: o, onPaid: reload)),
-            ],
+            const SectionHeader('Net worth', hint: 'Everything you own minus what you owe'),
+            Pressable(onTap: () => widget.onNavigate(2), child: _NetWorthCard(wealth: d.wealth, trends: d.trends)),
             const SectionHeader('Snapshot'),
             TileRow(
               FactTile(
@@ -280,7 +294,14 @@ class DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 40),
           ];
           return ListView(padding: EdgeInsets.zero, children: [
-            SpendHero(pace: pace, expenses: d.monthTransactions, stories: stories, onReturn: reload),
+            SpendHero(
+              pace: pace,
+              expenses: d.monthTransactions,
+              stories: stories,
+              onReturn: reload,
+              income: income > 0 ? income : profileIncome,
+              expectedIncome: income <= 0 && profileIncome > 0,
+            ),
             for (final w in body) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w),
           ]);
         },
@@ -519,6 +540,103 @@ class _PaceTile extends StatelessWidget {
         const SizedBox(height: 6),
         Text('of the limit, ${(passed * 100).round()}% of the month', style: TextStyle(fontSize: 13, color: look.mute, height: 1.3)),
       ]),
+    );
+  }
+}
+
+/// For new users: a few steps that make Home useful, ticked off as they are
+/// done. Goes away when all are done or the user closes it.
+class _GetStarted extends StatelessWidget {
+  const _GetStarted({required this.hasIncome, required this.hasPayments, required this.pace, required this.onNavigate, required this.onReturn});
+  final bool hasIncome, hasPayments;
+  final MonthPace pace;
+  final ValueChanged<int> onNavigate;
+  final VoidCallback onReturn;
+
+  static const closedId = 'start-closed';
+  static const limitId = 'start-limit';
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<UiPrefs?>();
+    if (prefs == null || prefs.done.contains(closedId)) return const SizedBox.shrink();
+    final sync = context.watch<SmsSync?>();
+    final look = Look.of(context);
+    final steps = <({String title, String note, bool done, VoidCallback onTap})>[
+      (
+        title: 'Add your monthly income',
+        note: 'Your salary lets Finverse work out what is safe to spend.',
+        done: hasIncome,
+        onTap: () => openPage(context, const ProfileScreen()).then((_) => onReturn()),
+      ),
+      if (sync != null && sync.supported)
+        (
+          title: 'Let Finverse read bank SMS',
+          note: 'Payments then come in by themselves. Nothing leaves your phone.',
+          done: sync.granted,
+          onTap: () => openInbox(context).then((_) => onReturn()),
+        ),
+      (
+        title: 'Add your first payment',
+        note: 'Type one in, or sort one from the inbox.',
+        done: hasPayments,
+        onTap: () => onNavigate(1),
+      ),
+      (
+        title: 'Check your monthly limit',
+        note: 'The most you want to spend in a month, bills included.',
+        done: prefs.done.contains(limitId),
+        onTap: () {
+          prefs.markDone(limitId);
+          showLimitSheet(context, pace);
+        },
+      ),
+    ];
+    final left = steps.where((x) => !x.done).length;
+    if (left == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Block(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Get started', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                Text('${steps.length - left} of ${steps.length} done', style: TextStyle(fontSize: 13, color: look.mute)),
+              ]),
+            ),
+            IconButton(tooltip: 'Hide these steps', onPressed: () => prefs.markDone(closedId), icon: const Icon(Icons.close)),
+          ]),
+          const SizedBox(height: 6),
+          ProgressBar(value: (steps.length - left) / steps.length, color: AppColors.brand),
+          const SizedBox(height: 6),
+          for (final x in steps)
+            Pressable(
+              onTap: x.done ? null : x.onTap,
+              label: '${x.title}. ${x.done ? 'Done' : x.note}',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(children: [
+                  Icon(x.done ? Icons.check_circle : Icons.radio_button_unchecked, color: x.done ? AppColors.income : look.mute),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(x.title,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            decoration: x.done ? TextDecoration.lineThrough : null,
+                            color: x.done ? look.mute : null,
+                          )),
+                      if (!x.done) Text(x.note, style: TextStyle(fontSize: 13, color: look.mute, height: 1.3)),
+                    ]),
+                  ),
+                  if (!x.done) Icon(Icons.chevron_right, color: look.mute),
+                ]),
+              ),
+            ),
+        ]),
+      ),
     );
   }
 }

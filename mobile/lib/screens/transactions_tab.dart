@@ -24,7 +24,8 @@ import 'money_screen.dart' show TransactionForm;
 import 'schedules_screen.dart';
 import 'trends_screen.dart';
 
-enum _Period { month, year }
+/// A calendar month, a year, or dates the user picks (free and Pro).
+enum _Period { month, year, range }
 
 /// Totals for one category inside the selected period.
 class CategorySlice {
@@ -66,6 +67,9 @@ class TransactionsTab extends StatefulWidget {
 class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAliveClientMixin {
   _Period _period = _Period.month;
   DateTime _anchor = DateTime(DateTime.now().year, DateTime.now().month);
+
+  /// The picked dates when [_period] is [_Period.range].
+  DateTimeRange? _custom;
   String _type = 'ALL';
   String _search = '';
   String _breakdownType = 'EXPENSE';
@@ -85,17 +89,63 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
     super.dispose();
   }
 
-  (DateTime, DateTime) _range(DateTime anchor) => _period == _Period.month
-      ? (DateTime(anchor.year, anchor.month, 1), DateTime(anchor.year, anchor.month + 1, 0))
-      : (DateTime(anchor.year, 1, 1), DateTime(anchor.year, 12, 31));
+  (DateTime, DateTime) _range(DateTime anchor) => switch (_period) {
+        _Period.month => (DateTime(anchor.year, anchor.month, 1), DateTime(anchor.year, anchor.month + 1, 0)),
+        _Period.year => (DateTime(anchor.year, 1, 1), DateTime(anchor.year, 12, 31)),
+        _Period.range => (_custom!.start, _custom!.end),
+      };
 
   DateTime _shifted(int delta) =>
       _period == _Period.month ? DateTime(_anchor.year, _anchor.month + delta) : DateTime(_anchor.year + delta, 1);
 
+  /// Days in the picked range (both ends counted).
+  int get _rangeDays => _custom == null ? 1 : DateUtils.dateOnly(_custom!.end).difference(DateUtils.dateOnly(_custom!.start)).inDays + 1;
+
+  /// The period just before the one shown, for "vs last month".
+  (DateTime, DateTime) get _previous {
+    if (_period != _Period.range) return _range(_shifted(-1));
+    final start = DateUtils.dateOnly(_custom!.start);
+    return (start.subtract(Duration(days: _rangeDays)), start.subtract(const Duration(days: 1)));
+  }
+
+  /// Moves the picked dates back or forward by their own length.
+  void _shiftRange(int delta) {
+    final by = Duration(days: _rangeDays * delta);
+    setState(() {
+      _custom = DateTimeRange(start: _custom!.start.add(by), end: _custom!.end.add(by));
+      _categoryFilter = null;
+      _subFilter = null;
+    });
+    _reload();
+  }
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year, now.month, now.day),
+      initialDateRange: _custom ?? DateTimeRange(start: DateTime(now.year, now.month, 1), end: DateTime(now.year, now.month, now.day)),
+      helpText: 'Pick the dates to show',
+      saveText: 'Show',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _period = _Period.range;
+      _custom = picked;
+      _categoryFilter = null;
+      _subFilter = null;
+    });
+    _reload();
+  }
+
+  /// Day by day for short spans, else month by month.
+  bool get _byDay => _period == _Period.month || (_period == _Period.range && _rangeDays <= 62);
+
   Future<_PeriodData> _load() async {
     final transactions = context.services.transactions;
     final (start, end) = _range(_anchor);
-    final (prevStart, prevEnd) = _range(_shifted(-1));
+    final (prevStart, prevEnd) = _previous;
     // Load the whole period once; filtering and totals happen on the phone.
     final items = transactions.list(start: start, end: end, limit: 10000);
     final previous = transactions.summary(start: prevStart, end: prevEnd).catchError((_) => <String, dynamic>{});
@@ -132,11 +182,21 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
         _subFilter = null;
       });
 
-  String get _periodLabel => _period == _Period.month ? DateFormat('MMMM yyyy').format(_anchor) : '${_anchor.year}';
+  String get _periodLabel => switch (_period) {
+        _Period.month => DateFormat('MMMM yyyy').format(_anchor),
+        _Period.year => '${_anchor.year}',
+        _Period.range => _custom!.start.year == _custom!.end.year
+            ? '${DateFormat('d MMM').format(_custom!.start)} – ${DateFormat('d MMM yyyy').format(_custom!.end)}'
+            : '${DateFormat('d MMM yy').format(_custom!.start)} – ${DateFormat('d MMM yy').format(_custom!.end)}',
+      };
 
   bool get _isLatest {
     final now = DateTime.now();
-    return _period == _Period.month ? (_anchor.year == now.year && _anchor.month == now.month) : _anchor.year == now.year;
+    return switch (_period) {
+      _Period.month => _anchor.year == now.year && _anchor.month == now.month,
+      _Period.year => _anchor.year == now.year,
+      _Period.range => !DateUtils.dateOnly(_custom!.end).isBefore(DateUtils.dateOnly(now)),
+    };
   }
 
   // ---- calculations -------------------------------------------------------
@@ -206,6 +266,10 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
           label: _periodLabel,
           canGoForward: !_isLatest,
           onPeriodChanged: (p) {
+            if (p == _Period.range) {
+              _pickRange();
+              return;
+            }
             final now = DateTime.now();
             _setAnchor(
               p == _Period.month
@@ -214,8 +278,9 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
               period: p,
             );
           },
-          onPrev: () => _setAnchor(_shifted(-1)),
-          onNext: () => _setAnchor(_shifted(1)),
+          onPrev: () => _period == _Period.range ? _shiftRange(-1) : _setAnchor(_shifted(-1)),
+          onNext: () => _period == _Period.range ? _shiftRange(1) : _setAnchor(_shifted(1)),
+          onLabelTap: _period == _Period.range ? _pickRange : null,
         ),
         Expanded(
           child: AsyncView<_PeriodData>(
@@ -305,8 +370,8 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
         ),
         StatTile(label: 'Net savings', value: state.money.compact(net, hidden: state.hideAmounts), color: net >= 0 ? AppColors.income : AppColors.expense, subtitle: 'Savings rate ${percent(rate, digits: 0)}'),
         StatTile(
-          label: _period == _Period.month ? 'Avg. spend / day' : 'Avg. spend / month',
-          value: state.money.compact(_period == _Period.month ? expense / daysElapsed : expense / (_isLatest ? today.month : 12), hidden: state.hideAmounts),
+          label: _period == _Period.year ? 'Avg. spend / month' : 'Avg. spend / day',
+          value: state.money.compact(_period == _Period.year ? expense / (_isLatest ? today.month : 12) : expense / daysElapsed, hidden: state.hideAmounts),
           icon: Icons.speed,
           subtitle: '${all.length} transactions',
         ),
@@ -403,11 +468,11 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
       ),
     ];
 
-    // Group: by day in month view, by month in year view.
+    // Group: by day for a month or a short range, else by month.
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final t in items) {
       final d = toDate(t['date']);
-      final key = d == null ? '—' : (_period == _Period.month ? _dayLabel(d) : DateFormat('MMMM yyyy').format(d));
+      final key = d == null ? '—' : (_byDay ? _dayLabel(d) : DateFormat('MMMM yyyy').format(d));
       groups.putIfAbsent(key, () => []).add(t);
     }
     final rows = <Widget Function()>[];
@@ -445,7 +510,7 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
   String? _changeText(double current, double previous) {
     if (previous <= 0) return null;
     final change = (current - previous) / previous * 100;
-    final label = _period == _Period.month ? 'last month' : 'last year';
+    final label = switch (_period) { _Period.month => 'last month', _Period.year => 'last year', _Period.range => 'the $_rangeDays days before' };
     if (change.abs() < 0.5) return 'Same as $label';
     return '${change > 0 ? '▲' : '▼'} ${change.abs().toStringAsFixed(0)}% vs $label';
   }
@@ -461,7 +526,7 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
 }
 
 class _PeriodBar extends StatelessWidget {
-  const _PeriodBar({required this.period, required this.label, required this.canGoForward, required this.onPeriodChanged, required this.onPrev, required this.onNext});
+  const _PeriodBar({required this.period, required this.label, required this.canGoForward, required this.onPeriodChanged, required this.onPrev, required this.onNext, this.onLabelTap});
   final _Period period;
   final String label;
   final bool canGoForward;
@@ -469,23 +534,44 @@ class _PeriodBar extends StatelessWidget {
   final VoidCallback onPrev;
   final VoidCallback onNext;
 
+  /// Opens the date picker again (custom range).
+  final VoidCallback? onLabelTap;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 2),
       child: Row(children: [
-        SegmentedButton<_Period>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [ButtonSegment(value: _Period.month, label: Text('Month')), ButtonSegment(value: _Period.year, label: Text('Year'))],
-          selected: {period},
-          onSelectionChanged: (s) => onPeriodChanged(s.first),
+        Flexible(
+          flex: 3,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<_Period>(
+              showSelectedIcon: false,
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              segments: const [
+                ButtonSegment(value: _Period.month, label: Text('Month')),
+                ButtonSegment(value: _Period.year, label: Text('Year')),
+                ButtonSegment(value: _Period.range, icon: Icon(Icons.date_range, size: 18), tooltip: 'Pick dates'),
+              ],
+              selected: {period},
+              onSelectionChanged: (s) => onPeriodChanged(s.first),
+            ),
+          ),
         ),
         const SizedBox(width: 4),
         Expanded(
+          flex: 4,
           child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             IconButton(tooltip: 'Earlier', onPressed: onPrev, icon: const Icon(Icons.chevron_left)),
-            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)))),
+            Flexible(
+              child: InkWell(
+                onTap: onLabelTap,
+                borderRadius: BorderRadius.circular(8),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
+              ),
+            ),
           ]),
         ),
         IconButton(tooltip: 'Later', onPressed: canGoForward ? onNext : null, icon: const Icon(Icons.chevron_right)),

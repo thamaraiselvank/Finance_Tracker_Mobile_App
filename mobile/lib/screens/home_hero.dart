@@ -21,8 +21,13 @@ double? monthlyLimit(BuildContext context) => limitFrom(context.watch<UiPrefs?>(
 /// Top of Home: what is safe to spend today, and the month as bars to drag
 /// along.
 class SpendHero extends StatefulWidget {
-  const SpendHero({super.key, required this.pace, required this.expenses, required this.stories, this.onReturn});
+  const SpendHero({super.key, required this.pace, required this.expenses, required this.stories, this.onReturn, this.income = 0, this.expectedIncome = false});
   final MonthPace pace;
+
+  /// Money that came in this month; with [expectedIncome], the monthly
+  /// income from the profile because nothing has come in yet.
+  final double income;
+  final bool expectedIncome;
   final List<Map<String, dynamic>> expenses;
 
   final List<Story> stories;
@@ -77,7 +82,7 @@ class _SpendHeroState extends State<SpendHero> {
       (null, _) || (_, null) => ('Spent this month', pace.spent, 'Set a monthly limit to see what is safe to spend', Colors.white),
       (final l?, _) when l < 0 => ('Over this month’s limit by', -l, pace.billsDue > 0 ? 'Counting ${m(pace.billsDue)} of bills still to come' : 'Every no-spend day now helps', Look.coral),
       (final l?, final s?) when s < 0 => ('Over today’s share by', -s, '${m(l)} left until $lastDay', Look.coral),
-      (final l?, final s?) => ('Safe to spend today', s, '${m(l)} left until $lastDay', Look.sun),
+      (final l?, final s?) => ('Safe to spend today', s, 'Spend up to this today and you stay inside your limit. ${m(l)} left until $lastDay.', Look.sun),
     };
 
     final day = DateTime(now.year, now.month, selected + 1);
@@ -113,6 +118,10 @@ class _SpendHeroState extends State<SpendHero> {
         if (widget.stories.isNotEmpty) ...[
           const SizedBox(height: 16),
           StoryRow(stories: widget.stories, onReturn: widget.onReturn),
+        ],
+        if (widget.income > 0 || pace.spent > 0) ...[
+          const SizedBox(height: 16),
+          MonthLine(income: widget.income, expected: widget.expectedIncome, spent: pace.spent),
         ],
         const SizedBox(height: 14),
         Pressable(
@@ -155,6 +164,50 @@ class _SpendHeroState extends State<SpendHero> {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// The month in one line: what came in, what went out, what is left.
+class MonthLine extends StatelessWidget {
+  const MonthLine({super.key, required this.income, required this.spent, this.expected = false});
+  final double income, spent;
+  final bool expected;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final look = Look.of(context);
+    String c(double v) => state.money.compact(v, hidden: state.hideAmounts);
+    final left = income - spent;
+    Widget part(String label, String value, Color color) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: look.heroMute, fontSize: 12.5)),
+            const SizedBox(height: 2),
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: figure(20, color: color))),
+          ]),
+        );
+    Widget arrow() => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Icon(Icons.arrow_forward, size: 16, color: look.heroMute));
+    return Semantics(
+      label: income > 0
+          ? '${expected ? 'Expected income' : 'Came in this month'} ${c(income)}, spent ${c(spent)}, ${left >= 0 ? 'left ${c(left)}' : 'over by ${c(-left)}'}'
+          : 'Spent this month ${c(spent)}',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: look.heroSoft, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          if (income > 0) ...[
+            part(expected ? 'Salary (expected)' : 'Came in', c(income), Colors.white),
+            arrow(),
+          ],
+          part('Spent', c(spent), Look.coral),
+          if (income > 0) ...[
+            arrow(),
+            part(left >= 0 ? 'Left' : 'Over by', c(left.abs()), left >= 0 ? hpGreen : Look.coral),
+          ],
+        ]),
+      ),
     );
   }
 }

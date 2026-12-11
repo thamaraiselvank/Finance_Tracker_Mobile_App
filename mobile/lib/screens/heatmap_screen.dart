@@ -271,7 +271,22 @@ class SpendCalendarCard extends StatelessWidget {
     final look = Look.of(context);
     final cal = SpendCalendar(from: DateTime(now.year, now.month), today: now, expenses: expenses, dailyShare: dailyShareOf(monthlyLimit(context)));
     final run = cal.currentRun;
-    final note = run >= 2 ? '$run no-spend days in a row. Keep it green!' : '${cal.noSpendDays} green day${cal.noSpendDays == 1 ? '' : 's'} so far. Tap for the full calendar.';
+    // The costliest day so far, so the card says something plain.
+    final byDay = <int, double>{};
+    for (final t in expenses) {
+      final d = toDate(t['date']);
+      if (d == null || d.year != now.year || d.month != now.month) continue;
+      byDay[d.day] = (byDay[d.day] ?? 0) + toDouble(t['amount']);
+    }
+    final top = byDay.isEmpty ? null : byDay.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    final state = context.watch<AppState>();
+    final costliest = top == null
+        ? null
+        : 'Most spent on ${DateFormat('EEE d MMM').format(DateTime(now.year, now.month, top.key))}: ${state.money.compact(top.value, hidden: state.hideAmounts)}.';
+    final note = [
+      ?costliest,
+      run >= 2 ? '$run no-spend days in a row. Keep it green!' : '${cal.noSpendDays} green day${cal.noSpendDays == 1 ? '' : 's'} so far.',
+    ].join(' ');
     return Block(
       label: 'Spending calendar. $note',
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HeatmapScreen())).then((_) => onReturn?.call()),

@@ -188,6 +188,29 @@ void main() {
       }
     });
 
+    testWidgets('a new user sees Get started steps, and can close them', (t) async {
+      await show(t, const HomeShell());
+      expect(find.text('Get started'), findsOneWidget);
+      expect(find.text('Add your monthly income'), findsOneWidget);
+      expect(find.text('Add your first payment'), findsOneWidget);
+      await t.tap(find.byTooltip('Hide these steps'));
+      await t.pumpAndSettle();
+      expect(find.text('Get started'), findsNothing);
+    });
+
+    testWidgets('Home shows the month as came in, spent and left', (t) async {
+      await s.accounts.create({'name': 'HDFC', 'account_type': 'SAVINGS', 'balance': 5000});
+      final acc = (await s.accounts.list()).single['id'];
+      final now = DateTime.now();
+      await s.transactions.create({'account_id': acc, 'type': 'INCOME', 'amount': 40000, 'date': apiDate(now), 'description': 'Salary'});
+      await s.transactions.create({'account_id': acc, 'type': 'EXPENSE', 'amount': 1500, 'date': apiDate(now), 'description': 'Lunch', 'category_id': '00000000-0000-0000-0000-000000000011'});
+      await show(t, const HomeShell());
+      expect(find.text('Came in'), findsOneWidget);
+      expect(find.text('Left'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Where your money went'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Where your money went'), findsOneWidget);
+    });
+
     testWidgets('profile and inbox open from the top', (t) async {
       await show(t, const HomeShell());
       await t.tap(find.byTooltip('Profile').first);

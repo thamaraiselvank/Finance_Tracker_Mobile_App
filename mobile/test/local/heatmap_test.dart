@@ -151,7 +151,8 @@ void main() {
     testWidgets('the Home card opens the calendar', (t) async {
       await show(t, Scaffold(body: SpendCalendarCard(expenses: [spend('2026-12-01', 300)], now: DateTime(2026, 12, 4))));
       expect(find.text('December'), findsOneWidget);
-      expect(find.text('2 no-spend days in a row. Keep it green!'), findsOneWidget);
+      expect(find.textContaining('2 no-spend days in a row. Keep it green!'), findsOneWidget);
+      expect(find.textContaining('Most spent on Tue 1 Dec'), findsOneWidget);
       await t.tap(find.byType(SpendCalendarCard));
       await t.pumpAndSettle();
       expect(find.text('Spending calendar'), findsOneWidget);

@@ -324,6 +324,7 @@ class _ForYouState extends State<ForYou> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionHeader(
         'For you',
+        hint: 'Things worth a look, worked out from your payments',
         trailing: TextButton(
           onPressed: () async {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => FeedScreen(insights: widget.insights)));

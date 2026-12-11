@@ -26,6 +26,11 @@ class UiPrefs extends ChangeNotifier {
   /// Stories already opened (their ids change when there is something new).
   Set<String> seen = {};
 
+  /// One-time things the user has finished or closed (Get started steps,
+  /// tips). Kept apart from [seen], which only keeps the latest stories.
+  Set<String> done = {};
+  static const _doneKey = 'finverse_done_tips';
+
   /// Days in a row the app was opened.
   int streak = 1;
 
@@ -71,6 +76,8 @@ class UiPrefs extends ChangeNotifier {
       final saved = await _storage.read(key: _challengeKey);
       final stories = await _storage.read(key: _seenKey);
       if (stories != null) seen = {...(jsonDecode(stories) as List).cast<String>()};
+      final tips = await _storage.read(key: _doneKey);
+      if (tips != null) done = {...(jsonDecode(tips) as List).cast<String>()};
       await _countDay();
       if (saved != null) challenge = Challenge.fromJson(jsonDecode(saved) as Map<String, dynamic>);
     } catch (_) {
@@ -97,6 +104,16 @@ class UiPrefs extends ChangeNotifier {
     final today = DateTime.now();
     streak = nextStreak(last: DateTime.tryParse(parts.first), streak: parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0, today: today);
     await _storage.write(key: _streakKey, value: '${apiDate(today)}|$streak');
+  }
+
+  Future<void> markDone(String id) async {
+    if (!done.add(id)) return;
+    notifyListeners();
+    try {
+      await _storage.write(key: _doneKey, value: jsonEncode(done.toList()));
+    } catch (_) {
+      // Shown again next time; nothing is lost.
+    }
   }
 
   Future<void> markSeen(String id) async {
