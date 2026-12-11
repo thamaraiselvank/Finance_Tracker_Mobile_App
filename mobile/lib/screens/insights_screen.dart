@@ -14,7 +14,20 @@ import 'schedules_screen.dart';
 import 'wealth_screen.dart';
 
 /// Opens the screen an insight (or a notification) points to.
-Future<void> openInsightTarget(BuildContext context, String? target) {
+Future<void> openInsightTarget(BuildContext context, String? target) async {
+  // An Impulse Jail notification: "jail:<id>", maybe with "|buy" or
+  // "|letgo" from its buttons.
+  if (target != null && target.startsWith('jail:')) {
+    final [item, ...button] = target.substring(5).split('|');
+    if (button.isNotEmpty) {
+      final found = (await context.read<Services>().impulse?.list() ?? const <Json>[]).where((i) => i['id'] == item && i['status'] == 'JAILED').firstOrNull;
+      if (!context.mounted) return;
+      if (found != null) await decideJailItem(context, found, bought: button.first == 'buy');
+    }
+    if (!context.mounted) return;
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const ImpulseJailScreen()));
+    return;
+  }
   final Widget? screen = switch (target) {
     'budgets' => const MoneyScreen(initialTab: 1),
     'transactions' => const MoneyScreen(),
@@ -25,7 +38,7 @@ Future<void> openInsightTarget(BuildContext context, String? target) {
     'jail' => const ImpulseJailScreen(),
     _ => null,
   };
-  return Navigator.push(context, MaterialPageRoute(builder: (_) => screen ?? const InsightsScreen()));
+  await Navigator.push(context, MaterialPageRoute(builder: (_) => screen ?? const InsightsScreen()));
 }
 
 /// Masks amounts in ready-made text when the user has hidden amounts.

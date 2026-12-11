@@ -65,10 +65,29 @@ void main() {
 
     test('a reminder when time is up', () async {
       await jail.jail({'name': 'Gaming chair', 'amount': 12000, 'hours': 72});
-      final r = InsightEngine(db, now).reminders().where((r) => r['kind'] == 'jail').single;
+      final all = InsightEngine(db, now).reminders().where((r) => r['kind'] == 'jail').toList();
+      final id = (await jail.list()).single['id'];
+      Json byKey(String k) => all.singleWhere((r) => r['key'] == '$k:$id');
+      final r = byKey('jail');
       expect(r['title'], 'Time’s up for Gaming chair');
       expect(DateTime.parse(r['at'] as String), DateTime(2026, 12, 6, 10));
+      expect(r['target'], 'jail:$id');
+      expect(r['actions'], ['buy', 'letgo']);
       expect(notificationKinds.containsKey('jail'), isTrue);
+      // Halfway (22:00 is late, so 19:00 that evening), with only "Let it go".
+      final mid = byKey('jail-mid');
+      expect(DateTime.parse(mid['at'] as String), DateTime(2026, 12, 4, 19));
+      expect(mid['title'], 'Still thinking about Gaming chair?');
+      expect(mid['actions'], ['letgo']);
+      // Then a day and three days after, if still not decided.
+      expect(DateTime.parse(byKey('jail-late1')['at'] as String), DateTime(2026, 12, 7, 19));
+      expect(DateTime.parse(byKey('jail-late3')['at'] as String), DateTime(2026, 12, 9, 19));
+    });
+
+    test('a short wait gets no halfway nudge', () async {
+      await jail.jail({'name': 'Snacks', 'amount': 300, 'hours': 24});
+      final keys = InsightEngine(db, now).reminders().where((r) => r['kind'] == 'jail').map((r) => (r['key'] as String).split(':').first);
+      expect(keys, ['jail', 'jail-late1', 'jail-late3']);
     });
 
     test('waiting times in words', () {
@@ -139,6 +158,31 @@ void main() {
       expect((await s.impulse!.summary())['kept'], 0.0);
     });
 
+    testWidgets('Home card: decide a ready one without opening the jail', (t) async {
+      final past = DateTime.now().subtract(const Duration(days: 2)).toUtc();
+      db.execute('INSERT INTO impulse_items (id, name, amount_minor, hours, jailed_at, release_at) VALUES (?, ?, ?, ?, ?, ?)',
+          ['a', 'Concert tickets', 450000, 24, past.toIso8601String(), past.add(const Duration(hours: 24)).toIso8601String()]);
+      final summary = await s.impulse!.summary(), items = await s.impulse!.list();
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 2.75;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          Provider<Services>.value(value: s),
+          ChangeNotifierProvider(create: (_) => AppState(s.auth)),
+          ChangeNotifierProvider(create: (_) => ProStatus(forced: true)),
+        ],
+        child: MaterialApp(theme: buildTheme(Brightness.light), home: Scaffold(body: JailCard(summary: summary, items: items))),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('Time’s up. Still want it?'), findsOneWidget);
+      expect(find.text('Buy it'), findsOneWidget);
+      await t.tap(find.text('Let it go'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('stays with you'), findsOneWidget);
+      expect((await s.impulse!.summary())['kept'], 4500.0);
+    });
+
     testWidgets('free version: three at a time', (t) async {
       for (var i = 0; i < FreeLimits.jailed; i++) {
         await s.impulse!.jail({'name': 'Thing $i', 'amount': 100, 'hours': 24});
@@ -157,14 +201,21 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: Column(children: [
-              const JailCard(summary: {'jailed': 2, 'free': 1, 'kept': 0}),
+              JailCard(summary: const {'jailed': 1, 'free': 0, 'kept': 500}, items: [
+                {'id': 'x', 'name': 'Headphones', 'amount': 3000, 'status': 'JAILED', 'free': false,
+                 'jailed_at': DateTime.now().subtract(const Duration(hours: 10)), 'release_at': DateTime.now().add(const Duration(hours: 62))},
+              ]),
               const JailCard(summary: {'jailed': 0, 'free': 0, 'kept': 0}),
             ]),
           ),
         ),
       ));
-      expect(find.text('1 ready for your decision'), findsOneWidget);
+      expect(find.textContaining('1 waiting'), findsOneWidget);
+      expect(find.text('Headphones'), findsOneWidget);
+      expect(find.textContaining('Free in 3 days'), findsOneWidget);
+      expect(find.text('Buy it'), findsNothing); // only once its time is up
       expect(find.text('Want something? Make it wait a day before you buy.'), findsOneWidget);
+      expect(find.text('Put something in jail'), findsOneWidget);
     });
   });
 }

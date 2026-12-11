@@ -1331,9 +1331,32 @@ class InsightEngine {
           '${r['policy_name']} renews in 7 days', 'Renewal on ${_day(date)}. Renew in time to stay covered.');
     }
 
-    for (final r in _db.query("SELECT id, name, release_at FROM impulse_items WHERE status = 'JAILED'")) {
-      add('jail:${r['id']}', 'jail', DateTime.parse(r['release_at'] as String).toLocal(), 'Time’s up for ${r['name']}',
-          'Still want it? Decide now, or let it go and keep the money.');
+    // Impulse Jail: a nudge halfway through a long wait, "time's up" when it
+    // ends, then two gentle follow-ups if nothing was decided. Each carries
+    // the item, so the notification's own buttons can decide it.
+    // Not at night: early ones move to 9:00, late ones back to 19:00.
+    DateTime evening(DateTime d) => d.hour < 9 ? at(d, 9) : (d.hour >= 21 ? at(d, 19) : d);
+    for (final r in _db.query("SELECT id, name, amount_minor, hours, jailed_at, release_at FROM impulse_items WHERE status = 'JAILED'")) {
+      final id = r['id'] as String, name = r['name'] as String, amount = _m(r['amount_minor'] as int);
+      final release = DateTime.parse(r['release_at'] as String).toLocal();
+      void jail(String key, DateTime when, String title, String body, List<String> actions) {
+        final before = out.length;
+        add('$key:$id', 'jail', when, title, body);
+        if (out.length > before) out.last.addAll({'target': 'jail:$id', 'actions': actions});
+      }
+
+      if ((r['hours'] as int) >= 48) {
+        final jailed = DateTime.parse(r['jailed_at'] as String).toLocal();
+        final mid = evening(jailed.add(release.difference(jailed) ~/ 2));
+        final days = release.difference(mid).inHours / 24;
+        if (mid.isBefore(release)) {
+          jail('jail-mid', mid, 'Still thinking about $name?', '$amount. Free in ${days < 1.5 ? 'about a day' : '${days.round()} days'}. Most wants fade by then.', ['letgo']);
+        }
+      }
+      jail('jail', release, 'Time’s up for $name', '$amount. Still want it? Buy it, or let it go and keep the money.', ['buy', 'letgo']);
+      for (final (n, key) in [(1, 'jail-late1'), (3, 'jail-late3')]) {
+        jail(key, evening(at(release.add(Duration(days: n)), 19)), '$name is still waiting', 'Buy it or let it go and keep $amount.', ['buy', 'letgo']);
+      }
     }
 
     final nextMonth = DateTime(today.year, today.month + 1);

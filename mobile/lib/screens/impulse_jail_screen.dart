@@ -69,43 +69,10 @@ class _ImpulseJailScreenState extends State<ImpulseJailScreen> {
   }
 
   Future<void> _add(Json summary) async {
-    if (!await checkFreeLimit(context, current: toInt(summary['jailed']), limit: FreeLimits.jailed, what: 'things in Impulse Jail at a time')) return;
-    if (!mounted) return;
-    final added = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => const _JailSheet(),
-    );
-    if (added == true) _changed();
+    if (await addToJail(context, summary)) _changed();
   }
 
-  Future<void> _decide(Json item, {required bool bought}) async {
-    final state = context.read<AppState>();
-    try {
-      await _jail.decide(item['id'] as String, bought: bought);
-    } catch (e) {
-      if (mounted) context.showSnack(e.toString(), error: true);
-      return;
-    }
-    _changed();
-    if (!mounted) return;
-    final amount = state.money.format(item['amount'], hidden: state.hideAmounts);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        duration: const Duration(seconds: 4),
-        content: Text(bought ? 'Marked as bought. Enjoy it!' : 'Let go! $amount stays with you.'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            await _jail.undo(item['id'] as String);
-            _changed();
-          },
-        ),
-      ));
-  }
+  Future<void> _decide(Json item, {required bool bought}) => decideJailItem(context, item, bought: bought, onChanged: _changed);
 
   Future<void> _remove(Json item) async {
     await _jail.delete(item['id'] as String);
@@ -504,43 +471,168 @@ class _JailSheetState extends State<_JailSheet> {
 }
 
 /// Home's door to the jail: money kept, and what is waiting.
+/// Asks what to put in jail (after the free limit check). True when added.
+Future<bool> addToJail(BuildContext context, Json summary) async {
+  if (!await checkFreeLimit(context, current: toInt(summary['jailed']), limit: FreeLimits.jailed, what: 'things in Impulse Jail at a time')) return false;
+  if (!context.mounted) return false;
+  final added = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => const _JailSheet(),
+  );
+  if (added == true) dataVersion.value++;
+  return added == true;
+}
+
+/// Bought it or let it go, with a short note and Undo. Used by the Jail
+/// screen, the Home card and the buttons on a Jail notification.
+Future<void> decideJailItem(BuildContext context, Json item, {required bool bought, VoidCallback? onChanged}) async {
+  final jail = context.read<Services>().impulse!;
+  final state = context.read<AppState>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await jail.decide(item['id'] as String, bought: bought);
+  } catch (e) {
+    if (context.mounted) context.showSnack(e.toString(), error: true);
+    return;
+  }
+  dataVersion.value++;
+  onChanged?.call();
+  final amount = state.money.format(item['amount'], hidden: state.hideAmounts);
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      duration: const Duration(seconds: 4),
+      content: Text(bought ? 'Marked as bought. Enjoy it!' : 'Let go! $amount stays with you.'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () async {
+          await jail.undo(item['id'] as String);
+          dataVersion.value++;
+          onChanged?.call();
+        },
+      ),
+    ));
+}
+
 class JailCard extends StatelessWidget {
-  const JailCard({super.key, required this.summary, this.onReturn});
+  const JailCard({super.key, required this.summary, this.items = const [], this.onReturn});
   final Json summary;
+
+  /// Things still waiting, soonest free first (for the buttons on Home).
+  final List<Json> items;
   final VoidCallback? onReturn;
+
+  void _open(BuildContext context) => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImpulseJailScreen())).then((_) => onReturn?.call());
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    String c(double v) => state.money.compact(v, hidden: state.hideAmounts);
     final kept = toDouble(summary['kept']);
-    final waiting = toInt(summary['jailed']), free = toInt(summary['free']);
-    final note = free > 0
-        ? '$free ready for your decision'
-        : waiting > 0
-            ? '$waiting waiting · ${state.money.compact(kept, hidden: state.hideAmounts)} kept'
+    final waiting = items.where((i) => i['status'] == 'JAILED').toList();
+    final ready = waiting.where((i) => i['free'] == true).firstOrNull;
+    final next = ready ?? waiting.firstOrNull;
+    final note = ready != null
+        ? 'Time’s up. Still want it?'
+        : waiting.isNotEmpty
+            ? '${waiting.length} waiting${kept > 0 ? ' · ${c(kept)} kept so far' : ''}'
             : kept > 0
-                ? '${state.money.compact(kept, hidden: state.hideAmounts)} kept by letting go'
+                ? '${c(kept)} kept by letting go'
                 : 'Want something? Make it wait a day before you buy.';
     return Block(
       color: jailColor,
       label: 'Impulse Jail. $note',
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImpulseJailScreen())).then((_) => onReturn?.call()),
-      child: Row(children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(color: _jailSoft, borderRadius: BorderRadius.circular(14)),
-          child: const Center(child: _Bars(size: 30, color: _jailMute)),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Impulse Jail', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
-            Text(note, style: TextStyle(color: free > 0 ? Look.sun : _jailMute, fontSize: 14, fontWeight: free > 0 ? FontWeight.w700 : null)),
-          ]),
-        ),
-        const Icon(Icons.chevron_right, color: Colors.white),
+      onTap: () => _open(context),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: _jailSoft, borderRadius: BorderRadius.circular(14)),
+            child: const Center(child: _Bars(size: 30, color: _jailMute)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Impulse Jail', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+              Text(note, style: TextStyle(color: ready != null ? Look.sun : _jailMute, fontSize: 14, fontWeight: ready != null ? FontWeight.w700 : null)),
+            ]),
+          ),
+          const Icon(Icons.chevron_right, color: Colors.white),
+        ]),
+        if (next != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(color: _jailSoft, borderRadius: BorderRadius.circular(16)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('${next['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700))),
+                Text(state.money.format(next['amount'], hidden: state.hideAmounts), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              ]),
+              const SizedBox(height: 4),
+              if (ready == null) ...[
+                Text(_timeLeft(next), style: const TextStyle(color: _jailMute, fontSize: 13)),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(minHeight: 6, value: _served(next), color: Look.sun, backgroundColor: jailColor),
+                ),
+              ] else
+                const Text('You waited. If you still want it, buy it. If not, keep the money.', style: TextStyle(color: _jailMute, fontSize: 13, height: 1.3)),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Look.sun, foregroundColor: Look.onSun),
+                    onPressed: () => decideJailItem(context, next, bought: false, onChanged: onReturn),
+                    child: const Text('Let it go'),
+                  ),
+                ),
+                if (ready != null) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: _jailMute)),
+                      onPressed: () => decideJailItem(context, next, bought: true, onChanged: onReturn),
+                      child: const Text('Buy it'),
+                    ),
+                  ),
+                ],
+              ]),
+            ]),
+          ),
+        ] else ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Look.sun),
+              onPressed: () async {
+                if (await addToJail(context, summary)) onReturn?.call();
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Put something in jail'),
+            ),
+          ),
+        ],
       ]),
     );
+  }
+
+  static double _served(Json i) {
+    final start = i['jailed_at'] as DateTime, end = i['release_at'] as DateTime;
+    final total = end.difference(start).inMinutes;
+    return total <= 0 ? 1 : (DateTime.now().difference(start).inMinutes / total).clamp(0, 1).toDouble();
+  }
+
+  static String _timeLeft(Json i) {
+    final left = (i['release_at'] as DateTime).difference(DateTime.now());
+    if (left.inHours >= 48) return 'Free in ${(left.inHours / 24).round()} days. Most urges fade before then.';
+    if (left.inHours >= 1) return 'Free in ${left.inHours} hour${left.inHours == 1 ? '' : 's'}';
+    return 'Free in a few minutes';
   }
 }

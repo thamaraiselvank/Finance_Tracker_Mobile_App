@@ -46,10 +46,13 @@ class DashboardData {
   /// Impulse Jail totals (phone-only version; null in the cloud version).
   final Map<String, dynamic>? impulse;
 
+  /// Things in Impulse Jail, waiting ones first.
+  final List<Map<String, dynamic>> impulseItems;
+
   /// Badges (phone-only version; null in the cloud version).
   final List<Map<String, dynamic>>? badges;
   DashboardData(this.wealth, this.cashflow, this.goals, this.debts, this.insurance, this.monthTransactions, this.occurrences, this.health, this.insights, this.trends, this.lastMonth,
-      {this.impulse, this.badges});
+      {this.impulse, this.impulseItems = const [], this.badges});
 }
 
 class DashboardScreen extends StatefulWidget {
@@ -110,10 +113,12 @@ class DashboardScreenState extends State<DashboardScreen> {
       if (s.insights != null) safe(s.insights!.trends()),
     ]);
     final impulse = s.impulse == null ? null : await safe(s.impulse!.summary());
+    final impulseItems = s.impulse == null ? const <Map<String, dynamic>>[] : await safeList(s.impulse!.list());
     return DashboardData(results[0], results[1], results[2], results[3], results[4], results[5], results[6], results[7],
         results.length > 9 ? results[9] as List<Map<String, dynamic>> : const [], results.length > 10 ? results[10] as Map<String, dynamic> : const {},
         results[8] as List<Map<String, dynamic>>,
         impulse: impulse,
+        impulseItems: impulseItems,
         badges: badges == null ? null : await badges);
   }
 
@@ -175,6 +180,9 @@ class DashboardScreenState extends State<DashboardScreen> {
 
           final profileIncome = toDouble(state.user?['monthly_income']);
           final hasAny = d.lastMonth.isNotEmpty || d.monthTransactions.isNotEmpty || recent.isNotEmpty;
+          // Something in Impulse Jail is ready: ask near the top.
+          final jailReady = d.impulseItems.any((i) => i['status'] == 'JAILED' && i['free'] == true);
+          final jail = d.impulse == null ? null : JailCard(summary: d.impulse!, items: d.impulseItems, onReturn: reload);
           final habits = IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
@@ -194,6 +202,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 16),
             const _CaptureBanner(),
             _GetStarted(hasIncome: profileIncome > 0, hasPayments: hasAny, pace: pace, onNavigate: widget.onNavigate, onReturn: reload),
+            if (jailReady && jail != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: jail),
             if (d.monthTransactions.isNotEmpty) ...[
               SectionHeader('Where your money went',
                   hint: 'Your biggest spends this month, by category',
@@ -211,7 +220,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             ],
             const SectionHeader('Your habits', hint: 'Small wins that keep the month on track'),
             habits,
-            if (d.impulse != null) ...[const SizedBox(height: 12), JailCard(summary: d.impulse!, onReturn: reload)],
+            if (!jailReady && jail != null) ...[const SizedBox(height: 12), jail],
             if (d.badges != null && d.badges!.isNotEmpty) ...[const SizedBox(height: 12), BadgesCard(list: d.badges!, onReturn: reload)],
             SectionHeader('This month vs last',
                 hint: 'What came in, what went out and what you kept',

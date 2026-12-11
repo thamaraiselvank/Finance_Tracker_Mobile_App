@@ -65,16 +65,27 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
       }
       await _plugin.initialize(
         settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_finverse')),
-        onDidReceiveNotificationResponse: (response) => onTap?.call(response.payload),
+        onDidReceiveNotificationResponse: (response) => onTap?.call(targetOf(response)),
       );
       final launch = await _plugin.getNotificationAppLaunchDetails();
-      if (launch?.didNotificationLaunchApp ?? false) _launchTarget = launch!.notificationResponse?.payload ?? '';
+      if (launch?.didNotificationLaunchApp ?? false) {
+        final response = launch!.notificationResponse;
+        _launchTarget = response == null ? '' : (targetOf(response) ?? '');
+      }
       _ready = true;
     } catch (e) {
       debugPrint('Notifications unavailable: $e');
     }
     // Give SMS and UPI capture a moment to bring in new payments first.
     Future.delayed(const Duration(seconds: 6), refresh);
+  }
+
+  /// Where a tapped notification points; a button on it adds `|button`
+  /// (for example `jail:ID|letgo`).
+  static String? targetOf(NotificationResponse response) {
+    final action = response.actionId;
+    final payload = response.payload;
+    return action == null || action.isEmpty ? payload : '${payload ?? ''}|$action';
   }
 
   /// Where a notification that opened the app points (once), else null.
@@ -149,15 +160,19 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
       for (final r in await service.reminders(hideAmounts: hidden)) {
         if (!on(r['kind'])) continue;
         final at = tz.TZDateTime.from(DateTime.parse(r['at'] as String), tz.local);
-        final channel = r['kind'] == 'bill' ? _reminders : _updates;
+        final channel = switch (r['kind']) { 'bill' => _reminders, 'jail' => _jail, _ => _updates };
         await _plugin.zonedSchedule(
           id: _idFor(r['key'] as String),
           scheduledDate: at,
           title: r['title'] as String,
           body: r['body'] as String,
-          notificationDetails: _details(channel, r['body'] as String),
+          notificationDetails: _details(channel, r['body'] as String, actions: [
+            for (final a in (r['actions'] as List?) ?? const [])
+              // Opens Finverse, which decides it and shows Undo.
+              AndroidNotificationAction(a as String, a == 'buy' ? 'Buy it' : 'Let it go', showsUserInterface: true, cancelNotification: true),
+          ]),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: switch (r['kind']) { 'bill' => 'bills', 'jail' => 'jail', _ => null },
+          payload: r['target'] as String? ?? switch (r['kind']) { 'bill' => 'bills', 'jail' => 'jail', _ => null },
         );
         if (++scheduled == _maxReminders) break;
       }
@@ -187,7 +202,14 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
     description: 'Monthly summary and a reminder when you have not opened Finverse for a while',
   );
 
-  static NotificationDetails _details(AndroidNotificationChannel channel, String body) => NotificationDetails(
+  static const _jail = AndroidNotificationChannel(
+    'finverse_jail',
+    'Impulse Jail',
+    description: 'When something you put in Impulse Jail is ready, with Buy it / Let it go buttons',
+    importance: Importance.high,
+  );
+
+  static NotificationDetails _details(AndroidNotificationChannel channel, String body, {List<AndroidNotificationAction> actions = const []}) => NotificationDetails(
         android: AndroidNotificationDetails(
           channel.id,
           channel.name,
@@ -198,6 +220,7 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
           color: const Color(0xFF10B981),
           // Money details stay off the lock screen.
           visibility: NotificationVisibility.private,
+          actions: actions.isEmpty ? null : actions,
         ),
       );
 
