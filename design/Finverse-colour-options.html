@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finverse colour options</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #ECEDEF; color: #16181D; }
+  header { max-width: 1180px; margin: 0 auto; padding: 36px 24px 8px; }
+  header h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -0.5px; }
+  header p { margin: 0; color: #5B616B; font-size: 15px; line-height: 1.5; max-width: 760px; }
+  nav { max-width: 1180px; margin: 14px auto 0; padding: 0 24px; display: flex; gap: 8px; flex-wrap: wrap; }
+  nav a { text-decoration: none; color: #16181D; background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 13.5px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  section.theme { max-width: 1180px; margin: 22px auto; padding: 26px 24px 30px; background: #fff; border-radius: 26px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+  .head h2 { margin: 0; font-size: 23px; letter-spacing: -0.3px; }
+  .head .num { color: #8A9099; font-weight: 700; margin-right: 6px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #E8F7EF; color: #0E7A45; margin-left: 8px; vertical-align: middle; }
+  .tag.ref { background: #EEF0F3; color: #5B616B; }
+  .feel { margin: 6px 0 0; color: #5B616B; font-size: 14.5px; max-width: 620px; line-height: 1.5; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sw { width: 86px; }
+  .sw i { display: block; height: 40px; border-radius: 12px; border: 1px solid rgba(0,0,0,.06); }
+  .sw b { display: block; font-size: 11.5px; margin-top: 5px; }
+  .sw code { font-size: 11px; color: #6B717B; }
+  .phones { display: flex; gap: 34px; margin-top: 22px; flex-wrap: wrap; justify-content: center; }
+  .label { text-align: center; font-size: 12.5px; font-weight: 700; color: #6B717B; margin-bottom: 8px; letter-spacing: .4px; text-transform: uppercase; }
+
+  /* ---- the phone ---- */
+  .phone { width: 300px; height: 640px; border-radius: 40px; padding: 10px; background: #0D0E10; box-shadow: 0 18px 40px rgba(0,0,0,.18); }
+  .screen { width: 100%; height: 100%; border-radius: 31px; overflow: hidden; background: var(--bg); color: var(--ink); position: relative; font-size: 12px; }
+  .hero { background: var(--hero); color: var(--heroInk); padding: 12px 14px 14px; border-radius: 0 0 24px 24px; }
+  .status { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 600; opacity: .9; margin-bottom: 8px; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .top small { color: var(--heroMute); font-size: 10.5px; display: block; }
+  .top strong { font-size: 14px; }
+  .icons { display: flex; gap: 7px; }
+  .icons span { width: 24px; height: 24px; border-radius: 50%; background: var(--heroSoft); display: grid; place-items: center; font-size: 11px; }
+  .stories { display: flex; gap: 9px; margin: 12px 0 10px; }
+  .story { text-align: center; font-size: 9.5px; font-weight: 600; }
+  .ring { width: 44px; height: 44px; border-radius: 50%; padding: 2.5px; background: conic-gradient(#FFD166, #FF8A3D, #FF4F7B, #B45CFF, #5AC8FA, #FFD166); }
+  .ring.seen { background: var(--heroSoft); }
+  .ring > div { width: 100%; height: 100%; border-radius: 50%; border: 2.5px solid var(--heroBase); display: grid; place-items: center; font-size: 15px; }
+  .story p { margin: 3px 0 0; }
+  .line { display: flex; align-items: center; background: var(--heroSoft); border-radius: 13px; padding: 8px 10px; gap: 4px; }
+  .line div { flex: 1; }
+  .line small { color: var(--heroMute); font-size: 9.5px; display: block; }
+  .line b { font-size: 14px; }
+  .line em { font-style: normal; color: var(--heroMute); }
+  .safe { margin-top: 10px; }
+  .safe small { color: var(--heroMute); font-size: 11px; }
+  .big { font-size: 38px; font-weight: 800; letter-spacing: -1px; color: var(--accent); line-height: 1.1; }
+  .safe p { margin: 2px 0 0; font-size: 10.5px; opacity: .92; }
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 34px; margin-top: 9px; }
+  .bars i { flex: 1; border-radius: 3px; background: var(--barPast); }
+  .bars i.f { background: var(--barFuture); }
+  .bars i.h { background: var(--expense); }
+  .body { padding: 2px 12px; }
+  .sec { margin: 11px 2px 6px; }
+  .sec b { font-size: 13px; }
+  .sec small { display: block; color: var(--mute); font-size: 9.5px; }
+  .card { background: var(--card); border-radius: 16px; padding: 10px 11px; border: 1px solid var(--line); }
+  .cat { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 8.5px; font-weight: 800; color: #fff; }
+  .cat .t { flex: 1; }
+  .cat .t div { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; }
+  .track { height: 6px; border-radius: 4px; background: var(--track); margin-top: 3px; overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 4px; }
+  .bill { display: flex; align-items: center; gap: 9px; }
+  .bill .d { text-align: center; width: 30px; }
+  .bill .d small { color: var(--expense); font-weight: 800; font-size: 9px; display: block; }
+  .bill .d b { font-size: 16px; }
+  .bill .t { flex: 1; font-size: 11px; }
+  .bill .t small { color: var(--mute); display: block; font-size: 9.5px; }
+  .btn { background: var(--brand); color: var(--onBrand); border-radius: 999px; padding: 6px 10px; font-size: 10px; font-weight: 700; }
+  .pair { display: flex; gap: 8px; margin-top: 8px; }
+  .pair .card { flex: 1; }
+  .pair small { color: var(--mute); font-size: 9.5px; display: block; }
+  .pair b { font-size: 15px; }
+  .in { color: var(--income); } .out { color: var(--expense); }
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; background: var(--nav); border-top: 1px solid var(--line); display: flex; justify-content: space-around; padding: 7px 4px 10px; }
+  .tabbar div { text-align: center; font-size: 9px; color: var(--mute); font-weight: 600; }
+  .tabbar div span { display: block; font-size: 14px; margin: 0 auto 1px; width: 38px; border-radius: 999px; padding: 2px 0; }
+  .tabbar .on { color: var(--brand); }
+  .tabbar .on span { background: var(--pill); }
+  footer { max-width: 1180px; margin: 0 auto 40px; padding: 0 24px; color: #5B616B; font-size: 13.5px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Finverse colour options</h1>
+  <p>Each option shows the new Home screen in light and dark. In all of them, green means money in and red means money out, and nothing else uses those two colours. Backgrounds are neutral (white, soft grey, near-black), and each theme has one main colour. Option 0 is today's look, for comparison. Tell me the number you like, or mix them, for example "1, but with the gold number from 3".</p>
+</header>
+<nav id="nav"></nav>
+<main id="themes"></main>
+<footer>
+  How to choose: look at the dark phone in a dim room and the light phone in daylight. The main colour shows on buttons, the active tab and the top of Home, so pick one you like seeing every day.
+</footer>
+
+<script>
+const themes = [
+  {
+    id: 'now', name: 'Today’s look (teal)', ref: true,
+    feel: 'What the app looks like now. Green-tinted backgrounds, so income green and the main colour blend together.',
+    light: { bg:'#EAF2EE', card:'#FFFFFF', ink:'#0B2624', mute:'#4D6662', line:'#DDE9E4', track:'#DDE9E4', brand:'#0B7A68', onBrand:'#FFFFFF', pill:'#CDE8DF',
+      hero:'#0B4F49', heroBase:'#0B4F49', heroInk:'#FFFFFF', heroMute:'#C6E6DC', heroSoft:'#126159', accent:'#FFD166', barPast:'#8FE0C4', barFuture:'#2B766D',
+      income:'#0C9670', expense:'#DB4A31', nav:'#FFFFFF', charts:['#0B4F49','#17407F','#B8462E','#7A5A00'] },
+    dark:  { bg:'#071A1C', card:'#10292B', ink:'#EAF5F1', mute:'#9DBDB5', line:'#1C3C3D', track:'#1C3C3D', brand:'#7FE3C3', onBrand:'#062A24', pill:'#163F3C',
+      hero:'#0C3A38', heroBase:'#0C3A38', heroInk:'#FFFFFF', heroMute:'#B9DDD3', heroSoft:'#145350', accent:'#FFD166', barPast:'#7FD9BB', barFuture:'#23605B',
+      income:'#2FC08F', expense:'#FF7A5C', nav:'#0C2224', charts:['#7FD9BB','#9FC3F5','#FF9C87','#FFD166'] },
+  },
+  {
+    id: 'indigo', name: 'Indigo & Mint', tag: 'My pick',
+    feel: 'Calm, premium and trustworthy. Deep indigo with a fresh mint number. Clean neutral greys, so money colours stand out. Works equally well in light and dark.',
+    light: { bg:'#F6F7F9', card:'#FFFFFF', ink:'#14161C', mute:'#6B7280', line:'#E9EBEF', track:'#EEF0F4', brand:'#4F46E5', onBrand:'#FFFFFF', pill:'#E0E7FF',
+      hero:'linear-gradient(150deg,#3730A3,#4F46E5 60%,#6366F1)', heroBase:'#4338CA', heroInk:'#FFFFFF', heroMute:'#C7D2FE', heroSoft:'rgba(255,255,255,.14)', accent:'#6EE7B7', barPast:'#A5B4FC', barFuture:'rgba(255,255,255,.22)',
+      income:'#12B76A', expense:'#F04438', nav:'#FFFFFF', charts:['#4F46E5','#14B8A6','#F59E0B','#EC4899'] },
+    dark:  { bg:'#0E0F13', card:'#181A20', ink:'#F2F3F5', mute:'#9CA3AF', line:'#24272F', track:'#262A33', brand:'#818CF8', onBrand:'#0E0F13', pill:'#272A4A',
+      hero:'linear-gradient(150deg,#1E1B4B,#312E81)', heroBase:'#24216A', heroInk:'#FFFFFF', heroMute:'#A5B4FC', heroSoft:'rgba(255,255,255,.10)', accent:'#6EE7B7', barPast:'#818CF8', barFuture:'rgba(255,255,255,.16)',
+      income:'#32D583', expense:'#F97066', nav:'#14161B', charts:['#818CF8','#2DD4BF','#FBBF24','#F472B6'] },
+  },
+  {
+    id: 'emerald', name: 'Fresh Emerald',
+    feel: 'Feels like popular Indian investing apps: bright, friendly green on white. Very "money growing". Dark mode is near-black with glowing green.',
+    light: { bg:'#F7F8FA', card:'#FFFFFF', ink:'#121417', mute:'#6B7280', line:'#E7E9EC', track:'#EEF0F2', brand:'#00B386', onBrand:'#FFFFFF', pill:'#D5F5EB',
+      hero:'linear-gradient(150deg,#00976F,#00B386 60%,#1FC99A)', heroBase:'#00A47B', heroInk:'#FFFFFF', heroMute:'#D2F6EA', heroSoft:'rgba(255,255,255,.16)', accent:'#FFE27A', barPast:'#B8F0DE', barFuture:'rgba(255,255,255,.25)',
+      income:'#00B386', expense:'#EB5B3C', nav:'#FFFFFF', charts:['#00B386','#5367FF','#FFB020','#FF6B8A'] },
+    dark:  { bg:'#0B0D10', card:'#16191E', ink:'#EEF0F3', mute:'#9AA1AC', line:'#22262D', track:'#23272E', brand:'#1FD8A4', onBrand:'#05251B', pill:'#123A2F',
+      hero:'linear-gradient(150deg,#06261E,#0B3A2E)', heroBase:'#082F25', heroInk:'#FFFFFF', heroMute:'#8FE3C8', heroSoft:'rgba(255,255,255,.08)', accent:'#1FD8A4', barPast:'#1FD8A4', barFuture:'rgba(255,255,255,.14)',
+      income:'#1FD8A4', expense:'#FF7A5C', nav:'#121519', charts:['#1FD8A4','#7B8CFF','#FFC24D','#FF7F9C'] },
+  },
+  {
+    id: 'gold', name: 'Midnight Gold',
+    feel: 'Luxury and exclusive, like premium card and rewards apps. Black and warm gold. Strongest in dark mode; light mode is soft ivory with dark gold.',
+    light: { bg:'#FAF8F3', card:'#FFFFFF', ink:'#1A1814', mute:'#7A7468', line:'#EDE8DD', track:'#F0EBE0', brand:'#B8862B', onBrand:'#FFFFFF', pill:'#F3E6C8',
+      hero:'linear-gradient(150deg,#1A1814,#2E2A22)', heroBase:'#211E19', heroInk:'#FFFFFF', heroMute:'#CFC6B3', heroSoft:'rgba(255,255,255,.09)', accent:'#E8B44C', barPast:'#E8B44C', barFuture:'rgba(255,255,255,.16)',
+      income:'#2E9E6A', expense:'#D9534F', nav:'#FFFFFF', charts:['#B8862B','#1A1814','#8C7B5E','#D6B46A'] },
+    dark:  { bg:'#0B0B0C', card:'#17171A', ink:'#F5F1E8', mute:'#9C968A', line:'#24242A', track:'#26262B', brand:'#E8B44C', onBrand:'#1A1408', pill:'#3A3020',
+      hero:'linear-gradient(150deg,#17171A,#232327)', heroBase:'#1B1B1E', heroInk:'#F5F1E8', heroMute:'#B5AE9F', heroSoft:'rgba(255,255,255,.07)', accent:'#E8B44C', barPast:'#E8B44C', barFuture:'rgba(255,255,255,.12)',
+      income:'#4CC38A', expense:'#F0706A', nav:'#121214', charts:['#E8B44C','#F5F1E8','#8C7B5E','#C9A24A'] },
+  },
+  {
+    id: 'ocean', name: 'Ocean Blue',
+    feel: 'Safe and familiar, like banking and payment apps. Strong blue that says "trust", with a warm yellow number. The most "serious money" of the five.',
+    light: { bg:'#F5F7FB', card:'#FFFFFF', ink:'#0F172A', mute:'#64748B', line:'#E3E8EF', track:'#EBEFF5', brand:'#2563EB', onBrand:'#FFFFFF', pill:'#DBE7FF',
+      hero:'linear-gradient(150deg,#1E40AF,#2563EB 60%,#3B82F6)', heroBase:'#1F4FCB', heroInk:'#FFFFFF', heroMute:'#BFDBFE', heroSoft:'rgba(255,255,255,.14)', accent:'#FDE68A', barPast:'#93C5FD', barFuture:'rgba(255,255,255,.22)',
+      income:'#16A34A', expense:'#DC2626', nav:'#FFFFFF', charts:['#2563EB','#06B6D4','#F59E0B','#8B5CF6'] },
+    dark:  { bg:'#0B1120', card:'#131C2E', ink:'#E2E8F0', mute:'#94A3B8', line:'#1E293B', track:'#1E293B', brand:'#60A5FA', onBrand:'#0B1120', pill:'#1C3156',
+      hero:'linear-gradient(150deg,#0F1E3D,#1E3A8A)', heroBase:'#152A5C', heroInk:'#FFFFFF', heroMute:'#93C5FD', heroSoft:'rgba(255,255,255,.09)', accent:'#FDE68A', barPast:'#60A5FA', barFuture:'rgba(255,255,255,.14)',
+      income:'#4ADE80', expense:'#F87171', nav:'#0F1727', charts:['#60A5FA','#22D3EE','#FBBF24','#A78BFA'] },
+  },
+  {
+    id: 'plum', name: 'Plum & Coral',
+    feel: 'Young, playful and modern, like new-age neo-bank apps. Purple with a warm coral highlight. Fits the stories, badges and Impulse Jail fun side of Finverse.',
+    light: { bg:'#F8F6FB', card:'#FFFFFF', ink:'#1C1526', mute:'#6E6680', line:'#ECE6F3', track:'#F0EBF6', brand:'#7C3AED', onBrand:'#FFFFFF', pill:'#EDE3FF',
+      hero:'linear-gradient(150deg,#5B21B6,#7C3AED 55%,#A855F7)', heroBase:'#6D28D9', heroInk:'#FFFFFF', heroMute:'#E9D5FF', heroSoft:'rgba(255,255,255,.15)', accent:'#FFB199', barPast:'#D8B4FE', barFuture:'rgba(255,255,255,.22)',
+      income:'#10B981', expense:'#FF5A5F', nav:'#FFFFFF', charts:['#7C3AED','#FF7A59','#14B8A6','#F59E0B'] },
+    dark:  { bg:'#100C16', card:'#1B1524', ink:'#F3EEFA', mute:'#A79DB8', line:'#2A2236', track:'#2A2236', brand:'#A78BFA', onBrand:'#140C22', pill:'#33255A',
+      hero:'linear-gradient(150deg,#2A1450,#4C1D95)', heroBase:'#381A70', heroInk:'#FFFFFF', heroMute:'#D8B4FE', heroSoft:'rgba(255,255,255,.10)', accent:'#FF9B7A', barPast:'#A78BFA', barFuture:'rgba(255,255,255,.14)',
+      income:'#34D399', expense:'#FF7A7F', nav:'#16111E', charts:['#A78BFA','#FF9B7A','#2DD4BF','#FBBF24'] },
+  },
+];
+
+const bars = [5,9,4,0,7,14,6,3,8,0,22,6,9,5,4,10,7,3,6,8,5,7,6,6,6,6,6,6,6,6];
+const today = 19;
+
+function phone(t, mode) {
+  const vars = Object.entries(t).filter(([k]) => k !== 'charts').map(([k, v]) => `--${k}:${v}`).join(';');
+  const cats = [['Food', '₹8.2K', 38], ['Rent', '₹6.0K', 28], ['Shopping', '₹4.1K', 19], ['Travel', '₹3.2K', 15]];
+  return `
+  <div>
+    <div class="label">${mode}</div>
+    <div class="phone"><div class="screen" style="${vars}">
+      <div class="hero">
+        <div class="status"><span>9:41</span><span>▲ ● ▮</span></div>
+        <div class="top">
+          <div><small>Thu, 11 Dec · 🔥 6 days</small><strong>Good morning, Asha</strong></div>
+          <div class="icons"><span>📥</span><span>👁</span><span>👤</span></div>
+        </div>
+        <div class="stories">
+          ${[['☀️','Today',0],['📅','Last week',0],['🔒','Jail',0],['📖','November',1],['📈','Wealth',1]].map(([e,l,s]) =>
+            `<div class="story"><div class="ring ${s ? 'seen' : ''}"><div style="background:${t.charts[(l.length) % 4]}">${e}</div></div><p>${l}</p></div>`).join('')}
+        </div>
+        <div class="line">
+          <div><small>Came in</small><b>₹52K</b></div><em>→</em>
+          <div><small>Spent</small><b style="color:${t.expense === '#DC2626' ? '#FCA5A5' : '#FFB4A8'}">₹21.5K</b></div><em>→</em>
+          <div><small>Left</small><b style="color:#7CF0B0">₹30.5K</b></div>
+        </div>
+        <div class="safe">
+          <small>Safe to spend today ⓘ</small>
+          <div class="big">₹1,240</div>
+          <p>Spend up to this today and you stay inside your limit.</p>
+        </div>
+        <div class="bars">${bars.map((v, i) => `<i class="${i >= today ? 'f' : (v > 15 ? 'h' : '')}" style="height:${Math.max(8, v / 22 * 100)}%"></i>`).join('')}</div>
+      </div>
+      <div class="body">
+        <div class="sec"><b>Where your money went</b><small>Your biggest spends this month, by category</small></div>
+        <div class="card">
+          ${cats.map(([n, a, p], i) => `
+            <div class="cat"><div class="dot" style="background:${t.charts[i]}">${p}%</div>
+              <div class="t"><div><span>${n}</span><span>${a}</span></div><div class="track"><i style="width:${p * 2.4}%;background:${t.charts[i]}"></i></div></div>
+            </div>`).join('')}
+        </div>
+        <div class="sec"><b>Due this week</b><small>Bills and EMIs coming up</small></div>
+        <div class="card bill">
+          <div class="d"><small>FRI</small><b>12</b></div>
+          <div class="t"><b>Bike EMI</b><small>₹3,450 due tomorrow</small></div>
+          <div class="btn">Mark paid</div>
+        </div>
+        <div class="pair">
+          <div class="card"><small>Earned</small><b class="in">+₹52,000</b></div>
+          <div class="card"><small>Spent</small><b class="out">−₹21,540</b></div>
+        </div>
+      </div>
+      <div class="tabbar">
+        ${[['⌂','Home',1],['₹','Money',0],['◔','Wealth',0],['⚑','Goals',0],['✎','Plan',0]].map(([i,l,on]) => `<div class="${on ? 'on' : ''}"><span>${i}</span>${l}</div>`).join('')}
+      </div>
+    </div></div>
+  </div>`;
+}
+
+function swatch(name, hex) {
+  return `<div class="sw"><i style="background:${hex}"></i><b>${name}</b><code>${hex}</code></div>`;
+}
+
+document.getElementById('nav').innerHTML = themes.map((t, i) => `<a href="#${t.id}">${i}. ${t.name}</a>`).join('');
+document.getElementById('themes').innerHTML = themes.map((t, i) => `
+  <section class="theme" id="${t.id}">
+    <div class="head">
+      <div>
+        <h2><span class="num">${i}.</span>${t.name}${t.tag ? `<span class="tag">${t.tag}</span>` : ''}${t.ref ? '<span class="tag ref">Now</span>' : ''}</h2>
+        <p class="feel">${t.feel}</p>
+      </div>
+      <div class="swatches">
+        ${swatch('Main (light)', t.light.brand)}${swatch('Main (dark)', t.dark.brand)}${swatch('Highlight', t.light.accent)}
+        ${swatch('Money in', t.light.income)}${swatch('Money out', t.light.expense)}${swatch('Dark background', t.dark.bg)}
+      </div>
+    </div>
+    <div class="phones">${phone(t.light, 'Light')}${phone(t.dark, 'Dark')}</div>
+  </section>`).join('');
+</script>
+</body>
+</html>
