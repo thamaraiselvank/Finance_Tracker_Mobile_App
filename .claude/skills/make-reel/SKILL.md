@@ -9,6 +9,12 @@ Everything lives in `marketing/` (git-ignored, only on this PC). Run commands
 from `marketing/` in Git Bash. It is all free and offline; do not use paid
 generators unless the user asks.
 
+**Two styles (since 2026-12-14):** the old 2D cartoons are in `marketing/2d-cartoon/` (pass
+`2d-cartoon/NN-short-name` wherever a command below says `NN-short-name`). New videos are
+realistic 3D, in `marketing/3d-realistic/`: the user makes the clips in Google Flow from Claude's
+prompts (`3d-realistic/FLOW-PROMPTS.md`), and Claude adds voices, captions, ₹ numbers, name tags
+and the end screen.
+
 **Every video is made twice, in Tamil and in English.** One folder per video:
 
 ```text
