@@ -65,7 +65,7 @@ that chooses between `remoteServices(ApiClient())` (cloud) and
 
 | Folder | What is in it |
 |---|---|
-| `core/` | `app_state.dart` (profile, theme, hide amounts; `isLocal` means no sign-in), `app_lock.dart` (fingerprint/PIN gate wrapping the whole navigator), `pro.dart` (`ProStatus`, `FreeLimits`, lock screens), `format.dart` (₹ lakh/crore), `api_client.dart` (cloud only) |
+| `core/` | `app_state.dart` (profile, theme, hide amounts; `isLocal` means no sign-in), `app_lock.dart` (fingerprint/PIN gate wrapping the whole navigator), `pro.dart` (`ProStatus`, `FreeLimits`, lock screens), `billing.dart` (Google Play purchases: `ProBilling`, `ProStore`), `format.dart` (₹ lakh/crore), `api_client.dart` (cloud only) |
 | `services/` | Interfaces + `remote/` implementations (cloud) |
 | `local/` | Offline implementations: `local_db.dart` (SQLite3MultipleCiphers, key in Android Keystore), `schema.dart` (migrations; **current schema v9**: v8 = `impulse_items` for Impulse Jail; v9 = `categories.is_hidden`, `scheduled_cashflows.auto_debit_since`), `local_money.dart`, `local_planning.dart`, `local_plans.dart`, `local_wealth.dart`, `local_capture.dart` (review inbox), `local_import.dart`, `local_backup.dart`, `local_insights.dart` (InsightEngine), Dart ports of backend maths (`finance_math`, `debt_math`, `tax_estimator`, `health_engine`, `assessment`, `py_round` = Python-compatible rounding) |
 | `capture/` | `sms_parser.dart`, `receipt_parser.dart` (OCR'd screenshots), `rules.dart` (learning rules), `categorizer.dart`, `sms_sync.dart`, `app_capture.dart` (notification sync, Share to Finverse, ML Kit OCR) |
@@ -81,7 +81,9 @@ Native Android (Kotlin, `mobile/android/app/src/main/kotlin/com/finverse/finance
 - `PaymentNotificationListener.kt`: queues UPI-app notifications (channel `finverse/capture`, `drainNotifications`).
 - `MainActivity.kt`: `FlutterFragmentActivity` (needed by local_auth). Receives shares: the image is decoded and saved as a JPEG in `cache/shared/`, then given to Dart via `takeShared`.
 
-Package / applicationId: `com.finverse.finance_tracker_mobile`. Release signing
+Play Store applicationId: `com.tsverse.financialtracker` (chosen by the user 2026-12-19, permanent after the first
+upload). The Kotlin namespace stays `com.finverse.finance_tracker_mobile`, and the UI test copy keeps its old ID
+(`….finance_tracker_mobile.ui`). Release signing
 reads `mobile/android/key.properties` (git-ignored) and falls back to debug signing if it is missing.
 
 ## History: what has been done (branch `local-first`)
@@ -157,8 +159,10 @@ Free: 3 accounts, 3 budgets, 5 bills/recurring, 5 custom categories (3 subcatego
 SIP/lumpsum/EMI calculators, CSV export, app lock, manual backup.
 Pro: Wealth, Goals, Insights, Trends, Import, Tax, Health & check-up, Debts,
 Insurance, auto-categorise rules, CAGR/FIRE, Excel/PDF export, auto Drive backup, no limits.
-Limits live in `FreeLimits` in [core/pro.dart](mobile/lib/core/pro.dart). For now
-`isPro` comes only from Pretend Pro; Play Billing is not connected yet.
+Limits live in `FreeLimits` in [core/pro.dart](mobile/lib/core/pro.dart). `isPro`
+comes from Google Play (`ProBilling` in [core/billing.dart](mobile/lib/core/billing.dart), tests
+`test/core/billing_test.dart`) or Pretend Pro in test builds. Product ids: `pro_yearly`, `pro_monthly` (subscriptions)
+and `pro_lifetime` (one-time). Ownership is re-checked on open and resume; the last answer is kept when offline.
 
 ## What comes next (open items)
 
@@ -168,9 +172,10 @@ Limits live in `FreeLimits` in [core/pro.dart](mobile/lib/core/pro.dart). For no
    a real message isn't recognised, add an anonymised copy to
    `mobile/test/capture/sms_parser_test.dart` (or `receipt_parser_test.dart`),
    then fix the parser.
-3. **Google Play Billing** to set `ProStatus.isPro` from a real purchase.
+3. **Google Play Billing**: code done (2026-12-19). Still to do: create the 3 products in Play Console and test a
+   real purchase, restore and promo code from an internal-test install.
 4. **Google Drive backup setup** (user action): in Google Cloud, create an
-   Android OAuth client for `com.finverse.finance_tracker_mobile` with the
+   Android OAuth client for `com.tsverse.financialtracker` with the
    release SHA-1, and enable the Drive API. As of 2026-11-24 this was not done,
    so Drive backup will not sign in until it is.
 5. Offline build is now the default (done 2026-12-07). Prepare for Play Store: SMS
@@ -263,6 +268,8 @@ the contrast test.
   Output: `mobile/build/app/outputs/flutter-apk/app-release.apk`. A release
   build is needed to catch R8/ProGuard problems, and the first Gradle run
   sometimes fails for no clear reason, so retry once before investigating.
+  "Gradle build daemon disappeared" means this PC ran out of memory: build from Bash with
+  `GRADLE_OPTS='"-Dorg.gradle.jvmargs=-Xmx3G -XX:MaxMetaspaceSize=1G" -Dorg.gradle.workers.max=2 -Dkotlin.compiler.execution.strategy=in-process'`.
 - **Porting backend logic:** treat `backend/app/services/*.py` as the spec. Add
   cases to `tools/parity/generate_fixtures.py`, run
   `python tools/parity/generate_fixtures.py`, and add or extend a test in

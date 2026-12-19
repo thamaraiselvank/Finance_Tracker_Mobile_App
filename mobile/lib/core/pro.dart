@@ -4,13 +4,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 
 import '../config.dart';
+import 'billing.dart';
 
 /// Free vs Pro.
 ///
 /// Everyone installs the same app; Pro features are locked until Pro is
-/// unlocked. For now the only way to unlock is the "Pretend Pro" developer
-/// switch (More → Developer), so both versions can be tested on a phone.
-/// Google Play Billing will set [isPro] from the user's real purchase later.
+/// bought. [ProBilling] (billing.dart) sets [purchased] from Google Play. In
+/// test builds the "Pretend Pro" switch (Profile → Developer) also unlocks it.
 ///
 /// The cloud build is not sold on the Play Store, so everything is open there.
 class ProStatus extends ChangeNotifier {
@@ -20,6 +20,7 @@ class ProStatus extends ChangeNotifier {
   final bool? forced;
 
   static const _pretendKey = 'finverse_pretend_pro';
+  static const _purchasedKey = 'finverse_pro_purchased';
   final _storage = const FlutterSecureStorage();
 
   /// Shows More → Developer. On in debug runs, and in an APK built with
@@ -29,16 +30,33 @@ class ProStatus extends ChangeNotifier {
   bool _pretendPro = false;
   bool get pretendPro => _pretendPro;
 
-  bool get isPro => forced ?? (!AppConfig.isLocal || (devTools && _pretendPro));
+  String? _purchased;
+
+  /// Id of the Pro product this user owns, as Google Play last said. Kept on
+  /// the phone so Pro works without internet.
+  String? get purchased => _purchased;
+
+  bool get isPro => forced ?? (!AppConfig.isLocal || _purchased != null || (devTools && _pretendPro));
 
   Future<void> init() async {
-    if (!devTools) return;
     try {
-      _pretendPro = await _storage.read(key: _pretendKey) == 'true';
+      _purchased = await _storage.read(key: _purchasedKey);
+      if (devTools) _pretendPro = await _storage.read(key: _pretendKey) == 'true';
     } catch (_) {
       _pretendPro = false;
     }
     notifyListeners();
+  }
+
+  Future<void> setPurchased(String? productId) async {
+    if (productId == _purchased) return;
+    _purchased = productId;
+    notifyListeners();
+    try {
+      await _storage.write(key: _purchasedKey, value: productId);
+    } catch (_) {
+      // Google Play is asked again the next time the app opens.
+    }
   }
 
   Future<void> setPretendPro(bool value) async {
@@ -189,11 +207,38 @@ Future<bool> checkFreeLimit(BuildContext context, {required int current, int add
   return false;
 }
 
-/// Free vs Pro, with prices. Buying is not connected yet (Google Play
-/// Billing comes next); in test builds it points to the developer switch.
-class UpgradeScreen extends StatelessWidget {
+/// Free vs Pro, with prices from Google Play, buying and restoring.
+class UpgradeScreen extends StatefulWidget {
   const UpgradeScreen({super.key, this.reason});
   final String? reason;
+
+  @override
+  State<UpgradeScreen> createState() => _UpgradeScreenState();
+}
+
+class _UpgradeScreenState extends State<UpgradeScreen> {
+  ProBilling? _billing;
+
+  @override
+  void initState() {
+    super.initState();
+    _billing = context.read<ProBilling?>();
+    _billing?.addListener(_showMessage);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _billing?.loadPrices());
+  }
+
+  @override
+  void dispose() {
+    _billing?.removeListener(_showMessage);
+    super.dispose();
+  }
+
+  void _showMessage() {
+    final message = _billing?.message;
+    if (message == null || !mounted) return;
+    _billing!.clearMessage();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   static const _free = [
     'Add income and expenses, search and edit',
@@ -213,6 +258,10 @@ class UpgradeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pro = context.isPro;
+    final plan = ProPlan.byId(context.watch<ProStatus>().purchased ?? '');
+    final billing = context.watch<ProBilling?>();
+    final busy = billing?.busy ?? false;
+    final reason = widget.reason;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Scaffold(
@@ -224,11 +273,19 @@ class UpgradeScreen extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.verified, color: scheme.onPrimaryContainer),
               title: Text('Pro is on', style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onPrimaryContainer)),
-              subtitle: Text('Every feature is unlocked.', style: TextStyle(color: scheme.onPrimaryContainer)),
+              subtitle: Text(
+                  switch (plan) {
+                    null => 'Every feature is unlocked.',
+                    ProPlan.lifetime => 'Lifetime: every feature is unlocked, for good.',
+                    _ => '${plan.title} plan: every feature is unlocked. To change or cancel it, open the Play Store → your picture → Payments & subscriptions.',
+                  },
+                  style: TextStyle(color: scheme.onPrimaryContainer)),
             ),
           )
         else if (reason != null)
-          Card(child: ListTile(leading: const Icon(Icons.info_outline), title: Text(reason!))),
+          Card(child: ListTile(leading: const Icon(Icons.info_outline), title: Text(reason))),
+        if (!pro && (billing?.pending ?? false))
+          const Card(child: ListTile(leading: Icon(Icons.hourglass_top), title: Text('Payment in progress'), subtitle: Text('Pro turns on when Google confirms your payment.'))),
         const SizedBox(height: 8),
         Text('Pro: Finverse does it for you', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
@@ -253,24 +310,27 @@ class UpgradeScreen extends StatelessWidget {
         ),
         if (!pro) ...[
           const SizedBox(height: 16),
-          for (final (plan, price, note) in const [
-            ('Yearly', '₹399 / year', 'Best value'),
-            ('Monthly', '₹49 / month', null),
-            ('Lifetime', '₹999 once', 'Pay once, Pro forever'),
-          ])
+          for (final p in ProPlan.values)
             Card(
               child: ListTile(
-                title: Text(plan, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: note == null ? null : Text(note),
-                trailing: Text(price, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                onTap: () => _buy(context),
+                title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: p.note == null ? null : Text(p.note!),
+                trailing: Text(billing?.priceOf(p) ?? '${p.listPrice}${p.per}', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                onTap: busy ? null : () => _buy(p),
               ),
             ),
           const SizedBox(height: 8),
           FilledButton.icon(
-            onPressed: () => _buy(context),
+            onPressed: busy ? null : () => _buy(ProPlan.yearly),
             icon: const Icon(Icons.workspace_premium_outlined),
-            label: const Text('Upgrade to Pro'),
+            label: const Text('Get yearly Pro'),
+          ),
+          if (billing != null) TextButton(onPressed: busy ? null : billing.restore, child: const Text('Restore purchases')),
+          const SizedBox(height: 4),
+          Text(
+            'Yearly and Monthly renew by themselves until you cancel in the Play Store. Lifetime is paid once. '
+            'Google Play takes the payment; we never see your card or UPI details.',
+            style: text.bodySmall,
           ),
         ],
         const SizedBox(height: 24),
@@ -278,11 +338,15 @@ class UpgradeScreen extends StatelessWidget {
     );
   }
 
-  void _buy(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(ProStatus.devTools
-          ? 'Buying is not connected yet. To test Pro, turn on Profile → Developer → Pretend Pro.'
-          : 'Finverse Pro is coming soon.'),
+  void _buy(ProPlan plan) {
+    final billing = _billing;
+    // Test builds not installed from the Play Store get no prices.
+    if (billing != null && (!ProStatus.devTools || billing.prices.containsKey(plan))) {
+      billing.buy(plan);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('This is a test build, so buying does not work here. To test Pro, turn on Profile → Developer → Pretend Pro.'),
     ));
   }
 }

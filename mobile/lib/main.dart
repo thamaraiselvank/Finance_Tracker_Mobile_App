@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +11,7 @@ import 'config.dart';
 import 'core/api_client.dart';
 import 'core/app_lock.dart';
 import 'core/app_state.dart';
+import 'core/billing.dart';
 import 'core/pro.dart';
 import 'core/theme.dart';
 import 'core/ui_prefs.dart';
@@ -44,6 +48,13 @@ Future<void> main() async {
   final state = AppState(services.auth)..bootstrap();
   final pro = ProStatus();
   await pro.init();
+  // Phone-only version: Pro is bought through Google Play. Not awaited, so a
+  // slow Play Store never delays opening the app.
+  ProBilling? billing;
+  if (AppConfig.isLocal && defaultTargetPlatform == TargetPlatform.android) {
+    billing = ProBilling(pro, GooglePlayStore());
+    unawaited(billing.init());
+  }
   final prefs = UiPrefs();
   await prefs.init();
 
@@ -79,6 +90,7 @@ Future<void> main() async {
       Provider<Services>.value(value: services),
       ChangeNotifierProvider<AppState>.value(value: state),
       ChangeNotifierProvider<ProStatus>.value(value: pro),
+      if (billing != null) ChangeNotifierProvider<ProBilling>.value(value: billing),
       ChangeNotifierProvider<UiPrefs>.value(value: prefs),
       if (lock != null) ChangeNotifierProvider<AppLock>.value(value: lock),
       if (sms != null) ChangeNotifierProvider<SmsSync>.value(value: sms),

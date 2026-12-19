@@ -37,8 +37,10 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.finverse.finance_tracker_mobile" + if (isUiVariant) ".ui" else ""
+        // The Play Store ID. It can never change after the first upload. The
+        // namespace above is only the Kotlin package, so it stays as it was.
+        // The UI test copy keeps its old ID so it still updates in place.
+        applicationId = if (isUiVariant) "com.finverse.finance_tracker_mobile.ui" else "com.tsverse.financialtracker"
         manifestPlaceholders["appLabel"] = if (isUiVariant) "Finverse UI" else "Finverse"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
