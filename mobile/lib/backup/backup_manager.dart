@@ -147,7 +147,7 @@ class BackupManager extends ChangeNotifier with WidgetsBindingObserver {
       final saved = await FilePicker.saveFile(
         fileName: made['file_name'] as String,
         bytes: await File(path).readAsBytes(),
-        dialogTitle: 'Save Finverse backup',
+        dialogTitle: 'Save Fin2Life backup',
       );
       if (saved == null) return false;
       await _recordBackup('file');
@@ -164,8 +164,8 @@ class BackupManager extends ChangeNotifier with WidgetsBindingObserver {
     final result = await SharePlus.instance.share(
       ShareParams(
         files: [XFile(made['path'] as String, mimeType: 'application/octet-stream')],
-        subject: 'Finverse backup',
-        text: 'Finverse backup (locked with my backup password).',
+        subject: 'Fin2Life backup',
+        text: 'Fin2Life backup (locked with my backup password).',
       ),
     );
     if (result.status != ShareResultStatus.dismissed) await _recordBackup('shared');
@@ -263,7 +263,7 @@ class BackupManager extends ChangeNotifier with WidgetsBindingObserver {
     final file = await FilePicker.pickFile(type: FileType.any);
     if (file == null) return null;
     final size = await file.length();
-    if (size != null && size > 200 * 1024 * 1024) throw const BackupException('That file is too large to be a Finverse backup.');
+    if (size != null && size > 200 * 1024 * 1024) throw const BackupException('That file is too large to be a Fin2Life backup.');
     return _privateCopy(await file.readAsBytes());
   }
 

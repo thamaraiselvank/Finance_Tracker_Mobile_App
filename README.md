@@ -1,6 +1,6 @@
-# Finverse Mobile
+# Fin2Life Mobile
 
-Flutter (Android + iOS) version of the Finverse personal finance app.
+Flutter (Android + iOS) version of the Fin2Life personal finance app.
 
 ```text
 Finance_Tracker_Mobile_App/
@@ -52,7 +52,7 @@ In this mode:
   insurance, Bills & recurring, all calculators, the income-tax estimate,
   Financial health and the Financial check-up (rule-based, no AI).
 - **Bank SMS → review inbox (Android):** after the user allows SMS access,
-  Finverse reads SMS from banks and payment apps (letter sender IDs only;
+  Fin2Life reads SMS from banks and payment apps (letter sender IDs only;
   personal messages are never read into the app). After allowing access the
   user chooses how far back to read (only new messages, 15 days, 1 month,
   3 months or 6 months); after that only new SMS are read, whenever the app
@@ -64,7 +64,7 @@ In this mode:
   and why it got its category ("Learned from your choice", "Built-in",
   "Guess · please check").
 - **Learning (`lib/capture/rules.dart`):** confirming a payment teaches
-  Finverse its type and category for that payee. Tapping the category opens
+  Fin2Life its type and category for that payee. Tapping the category opens
   "What is this payment?" (Income / Spending / Own money / Ignore, category,
   detail) with **Do the same for payments like this**, optionally **Add
   these to Money automatically** and **Also change the N already added**
@@ -85,13 +85,13 @@ In this mode:
   Publishing on Google Play needs the SMS permission declaration
   ("SMS-based money management").
 - **UPI app notifications (Android):** after the user turns on Notification
-  access for Finverse (button in the Review inbox), payment notifications from
+  access for Fin2Life (button in the Review inbox), payment notifications from
   Google Pay, PhonePe, Paytm, BHIM, CRED, Amazon Pay and MobiKwik are queued,
-  even while Finverse is closed, and go to the review inbox when it opens.
+  even while Fin2Life is closed, and go to the review inbox when it opens.
   Notifications from any other app, or without an amount, are dropped
   immediately. A notification and the bank SMS for the same payment become
   one item, with the SMS adding the account digits and UPI reference.
-- **Share to Finverse:** share a payment screenshot or payment text from any
+- **Share to Fin2Life:** share a payment screenshot or payment text from any
   app. Screenshots are read **on the phone** with Google ML Kit text
   recognition (offline OCR, no AI, nothing uploaded). The rules in
   `lib/capture/receipt_parser.dart` take the tallest amount on the screen,
@@ -232,13 +232,13 @@ flutter run
 | `services/remote/` | Cloud implementations, which call the backend (default build) |
 | `local/` | Phone-only implementations: encrypted SQLite database (`local_db.dart`, `schema.dart`), Money services (`local_money.dart`), profile and placeholders (`local_services.dart`), Python-compatible rounding (`py_round.dart`) |
 | `core/app_lock.dart` | Fingerprint / PIN app lock for the phone-only version |
-| `capture/` | SMS and notification parser, screenshot (OCR) receipt parser, category suggestions, SMS / notification sync, Share to Finverse |
+| `capture/` | SMS and notification parser, screenshot (OCR) receipt parser, category suggestions, SMS / notification sync, Share to Fin2Life |
 | `local/local_capture.dart` | Review inbox: pending payments, duplicates, confirm / ignore / undo, learning |
 | `import/` | Statement / holdings import on the phone: CSV / .xlsx / HTML-table reader, statement and holdings parsers, PDF reader (PDFium + ML Kit OCR), table layout from word positions, payee names from narrations |
 | `local/local_import.dart` | Import service: suggested categories, "already in Money" detection, saving rows and holdings |
 | `android/.../SmsReader.kt` | Native SMS inbox reader (channel `finverse/sms`) |
 | `android/.../PaymentNotificationListener.kt` | Queues payment-app notifications (channel `finverse/capture`) |
-| `android/.../MainActivity.kt` | Receives shared screenshots / text for "Share to Finverse" |
+| `android/.../MainActivity.kt` | Receives shared screenshots / text for "Share to Fin2Life" |
 | `screens/` | Auth, onboarding, Home, Money, Wealth, Goals, Debts, Insurance, AI advisor, Calculators, Profile |
 | `widgets/` | Shared UI: stat tiles, forms, empty/error states |
 

@@ -18,7 +18,7 @@ import 'capture_rules_screen.dart';
 /// screenshots, waiting for a quick yes / no.
 ///
 /// Swipe right = add to Money, swipe left = ignore, tap = edit. Tapping the
-/// category opens "What is this payment?", which can also teach Finverse to
+/// category opens "What is this payment?", which can also teach Fin2Life to
 /// treat every payment like it the same way. Long-press (or "Select") picks
 /// several payments to add or ignore together; "Ignore all" clears the inbox.
 class ReviewInboxScreen extends StatefulWidget {
@@ -1001,7 +1001,7 @@ class _CaughtUp extends StatelessWidget {
           celebrate
               ? 'You reviewed $reviewed payment${reviewed == 1 ? '' : 's'}. New bank and UPI payments will appear here.'
               : 'New bank and UPI payments appear here automatically. Swipe right to add one to Money, left to ignore it.\n\n'
-                  'Missing one? Share the payment screenshot to Finverse from your gallery or payment app.',
+                  'Missing one? Share the payment screenshot to Fin2Life from your gallery or payment app.',
           style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.45),
         ),
       ])),
@@ -1279,7 +1279,7 @@ class NotificationStatusCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           const Text(
-            'Some payments never get a bank SMS. Allow Notification access and Finverse will note payments from '
+            'Some payments never get a bank SMS. Allow Notification access and Fin2Life will note payments from '
             'Google Pay, PhonePe, Paytm and other UPI apps. Notifications from other apps are ignored and nothing is uploaded.',
           ),
           const SizedBox(height: 12),
@@ -1289,7 +1289,7 @@ class NotificationStatusCard extends StatelessWidget {
             label: const Text('Open Notification access'),
           ),
           const SizedBox(height: 4),
-          Text('In the list, switch on Finverse, then come back.', style: theme.textTheme.bodySmall),
+          Text('In the list, switch on Fin2Life, then come back.', style: theme.textTheme.bodySmall),
         ]),
       ),
     );
@@ -1342,7 +1342,7 @@ class SmsStatusCard extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             const Text(
-              'Finverse reads SMS from banks and payment apps (never personal messages) on this phone, '
+              'Fin2Life reads SMS from banks and payment apps (never personal messages) on this phone, '
               'and lists each payment here for you to confirm. Nothing is uploaded.',
             ),
             const SizedBox(height: 12),
@@ -1393,7 +1393,7 @@ class SmsStatusCard extends StatelessWidget {
   }
 }
 
-/// After SMS access is allowed: how far back should Finverse read?
+/// After SMS access is allowed: how far back should Fin2Life read?
 class _HistoryChoiceCard extends StatefulWidget {
   const _HistoryChoiceCard({required this.sync});
   final SmsSync sync;

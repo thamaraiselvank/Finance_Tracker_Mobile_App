@@ -261,7 +261,7 @@ class _PassiveIncomeCard extends StatelessWidget {
           leading: const CircleAvatar(child: Icon(Icons.payments_outlined, size: 20)),
           title: const Text('Do your holdings pay you?'),
           subtitle: const Text('Tap a holding below and switch on "Pays regular income" for dividends, interest or rent. '
-              'Finverse will add each payout to Money on its date.'),
+              'Fin2Life will add each payout to Money on its date.'),
         ),
       );
     }
@@ -493,7 +493,7 @@ class _AssetFormState extends State<AssetForm> {
         if (_accounts.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: Text('Add a bank account in Money first, so Finverse knows where this income goes.',
+            child: Text('Add a bank account in Money first, so Fin2Life knows where this income goes.',
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
           ),
         DropdownInput<String>(label: 'Type of income', value: _incomeKind, items: incomeKinds, onChanged: (v) => setState(() => _incomeKind = v ?? _incomeKind)),

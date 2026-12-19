@@ -37,7 +37,7 @@ class BadgeFacts {
 
   final int endedRecurring, goalsDone;
 
-  /// Days in a row Finverse was opened.
+  /// Days in a row Fin2Life was opened.
   final int streak;
 }
 
@@ -73,8 +73,8 @@ final badges = <BadgeDef>[
   BadgeDef('weekend', 'Weekend Hero', '🏖️', 'Spend nothing on {n} weekends', 'weekends with no spending', const [1, 4, 10], (f) => f.quietWeekends),
   BadgeDef('less', 'Trend Setter', '📉', 'Spend less than the month before, {n} times', 'months spending less', const [1, 3, 6], (f) => f.monthsSpentLess),
   BadgeDef('slayer', 'Subscription Slayer', '⚔️', 'End {n} subscriptions or recurring payments', 'recurring payments ended', const [1, 3, 5], (f) => f.endedRecurring),
-  BadgeDef('streak', 'On a Roll', '🔥', 'Open Finverse {n} days in a row', 'days in a row', const [7, 30, 100], (f) => f.streak),
-  BadgeDef('tracker', 'Money Tracker', '🧾', 'Have {n} payments in Finverse', 'payments', const [10, 100, 500], (f) => f.payments),
+  BadgeDef('streak', 'On a Roll', '🔥', 'Open Fin2Life {n} days in a row', 'days in a row', const [7, 30, 100], (f) => f.streak),
+  BadgeDef('tracker', 'Money Tracker', '🧾', 'Have {n} payments in Fin2Life', 'payments', const [10, 100, 500], (f) => f.payments),
   BadgeDef('auto', 'Autopilot', '🤖', 'Add {n} payments from SMS, UPI apps or screenshots', 'payments added for you', const [25, 100, 500], (f) => f.captured),
   BadgeDef('goal', 'Goal Getter', '🎯', 'Complete {n} savings goals', 'goals completed', const [1, 3, 5], (f) => f.goalsDone),
 ];

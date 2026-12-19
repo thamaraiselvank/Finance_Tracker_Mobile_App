@@ -87,7 +87,7 @@ class FreeLimits {
 
 /// A locked area: its name and the one line that sells it.
 enum ProFeature {
-  rules('Auto-categorise rules', 'Teach Finverse once and similar payments are sorted for you, even added automatically.'),
+  rules('Auto-categorise rules', 'Teach Fin2Life once and similar payments are sorted for you, even added automatically.'),
   insights('Insights', 'Budget alerts, unusual payments and bills due, worked out on your phone.'),
   trends('Trends & comparisons', 'Month by month, category by category, and how your wealth grows.'),
   import('Import', 'Bring in bank statements (CSV, Excel, PDF) and broker holdings in one go.'),
@@ -166,14 +166,14 @@ class LockedFeatureScreen extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             CircleAvatar(radius: 36, backgroundColor: scheme.tertiaryContainer, child: Icon(Icons.lock_outline, size: 36, color: scheme.onTertiaryContainer)),
             const SizedBox(height: 20),
-            Text('${feature.title} is in Finverse Pro', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            Text('${feature.title} is in Fin2Life Pro', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(feature.pitch, textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: () => openUpgrade(context),
               icon: const Icon(Icons.workspace_premium_outlined),
-              label: const Text('See Finverse Pro'),
+              label: const Text('See Fin2Life Pro'),
             ),
           ]),
         ),
@@ -195,8 +195,8 @@ Future<bool> checkFreeLimit(BuildContext context, {required int current, int add
       icon: const Icon(Icons.lock_outline),
       title: Text('Free version: up to $limit $what'),
       content: Text(adding == 1
-          ? 'You have $current $what. Finverse Pro has no limits.'
-          : 'You have $current, and this would add $adding more. Finverse Pro has no limits.'),
+          ? 'You have $current $what. Fin2Life Pro has no limits.'
+          : 'You have $current, and this would add $adding more. Fin2Life Pro has no limits.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('See Pro')),
@@ -265,7 +265,7 @@ class _UpgradeScreenState extends State<UpgradeScreen> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Finverse Pro')),
+      appBar: AppBar(title: const Text('Fin2Life Pro')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (pro)
           Card(
@@ -287,7 +287,7 @@ class _UpgradeScreenState extends State<UpgradeScreen> {
         if (!pro && (billing?.pending ?? false))
           const Card(child: ListTile(leading: Icon(Icons.hourglass_top), title: Text('Payment in progress'), subtitle: Text('Pro turns on when Google confirms your payment.'))),
         const SizedBox(height: 8),
-        Text('Pro: Finverse does it for you', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text('Pro: Fin2Life does it for you', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         Card(
           child: Column(children: [

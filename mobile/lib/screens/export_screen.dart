@@ -325,7 +325,7 @@ class _ExportScreenState extends State<ExportScreen> {
             selected: {_format},
             onSelectionChanged: (s) {
               if (s.first != ExportFormat.csv && !context.isProNow) {
-                openUpgrade(context, reason: 'Excel and PDF export are in Finverse Pro. The free version exports CSV.');
+                openUpgrade(context, reason: 'Excel and PDF export are in Fin2Life Pro. The free version exports CSV.');
                 return;
               }
               setState(() => _chosenFormat = s.first);

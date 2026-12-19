@@ -214,7 +214,7 @@ class JailSteps extends StatelessWidget {
 
   static const steps = [
     ('1', Icons.lock_outline, 'Lock it up', 'Saw something you want, like new shoes or a gadget? Instead of buying it now, add it here with its price.'),
-    ('2', Icons.hourglass_bottom, 'Wait', 'Pick 24 hours, 3 days or a week. Finverse reminds you when the time is up. Nothing is paid or blocked.'),
+    ('2', Icons.hourglass_bottom, 'Wait', 'Pick 24 hours, 3 days or a week. Fin2Life reminds you when the time is up. Nothing is paid or blocked.'),
     ('3', Icons.how_to_reg_outlined, 'Decide', 'Still want it? Buy it with a clear head. Changed your mind? Tap “Let it go” and the price counts as money you kept.'),
   ];
 

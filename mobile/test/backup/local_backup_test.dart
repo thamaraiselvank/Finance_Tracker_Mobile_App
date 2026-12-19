@@ -17,7 +17,7 @@ void main() {
     final backup = LocalBackupService(phone, kdfIterations: 2000, now: () => DateTime(2026, 11, 24, 9, 30));
 
     final made = await backup.create('blue-river-77', directory: dir.path);
-    expect(made['file_name'], 'finverse-2026-11-24-0930.fvbackup');
+    expect(made['file_name'], 'fin2life-2026-11-24-0930.fvbackup');
     expect(File(made['path'] as String).existsSync(), isTrue);
     expect(made['summary']['counts']['accounts'], 1);
 

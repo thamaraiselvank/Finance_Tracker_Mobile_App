@@ -2,11 +2,11 @@
 ///
 /// Everything is made on the phone: no push server, no internet.
 ///  * Alerts (over budget, spending higher than usual, unusual or double
-///    payments) are shown once each, when Finverse opens, comes back to the
+///    payments) are shown once each, when Fin2Life opens, comes back to the
 ///    front or goes to the background.
 ///  * Reminders (bills and EMIs due, policy renewals, the monthly summary and
 ///    a check-in after 3 days away) are scheduled ahead with Android's alarm
-///    service, so they arrive even while Finverse is closed. They are worked
+///    service, so they arrive even while Fin2Life is closed. They are worked
 ///    out again every time the app runs.
 library;
 
@@ -29,7 +29,7 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
   /// Whether amounts are hidden in the app (then notifications hide them too).
   final bool Function() hideAmounts;
 
-  /// The user tapped a notification while Finverse was running; [target]
+  /// The user tapped a notification while Fin2Life was running; [target]
   /// says where it points (bills, budgets, ...).
   final void Function(String? target)? onTap;
 
@@ -40,7 +40,7 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
   bool _busy = false;
   String? _launchTarget;
 
-  /// Android allows Finverse to show notifications.
+  /// Android allows Fin2Life to show notifications.
   bool permitted = false;
 
   /// The user's choices (see InsightsService.settings).
@@ -168,7 +168,7 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
           body: r['body'] as String,
           notificationDetails: _details(channel, r['body'] as String, actions: [
             for (final a in (r['actions'] as List?) ?? const [])
-              // Opens Finverse, which decides it and shows Undo.
+              // Opens Fin2Life, which decides it and shows Undo.
               AndroidNotificationAction(a as String, a == 'buy' ? 'Buy it' : 'Let it go', showsUserInterface: true, cancelNotification: true),
           ]),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -199,7 +199,7 @@ class InsightAlerts extends ChangeNotifier with WidgetsBindingObserver {
   static const _updates = AndroidNotificationChannel(
     'finverse_updates',
     'Summaries and reminders',
-    description: 'Monthly summary and a reminder when you have not opened Finverse for a while',
+    description: 'Monthly summary and a reminder when you have not opened Fin2Life for a while',
   );
 
   static const _jail = AndroidNotificationChannel(

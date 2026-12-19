@@ -174,6 +174,6 @@ void main() {
   });
 
   test('file names sort by date', () {
-    expect(backupFileName(DateTime(2026, 3, 9, 7, 5)), 'finverse-2026-03-09-0705.fvbackup');
+    expect(backupFileName(DateTime(2026, 3, 9, 7, 5)), 'fin2life-2026-03-09-0705.fvbackup');
   });
 }

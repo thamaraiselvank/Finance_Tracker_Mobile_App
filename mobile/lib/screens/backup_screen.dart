@@ -117,7 +117,7 @@ class BackupScreen extends StatelessWidget {
                               selected: {m.auto},
                               onSelectionChanged: (s) async {
                                 if (s.first != AutoBackup.off && !context.isProNow) {
-                                  await openUpgrade(context, reason: 'Automatic backup is in Finverse Pro. Backing up yourself (Drive or file) stays free.');
+                                  await openUpgrade(context, reason: 'Automatic backup is in Fin2Life Pro. Backing up yourself (Drive or file) stays free.');
                                   return;
                                 }
                                 if (s.first != AutoBackup.off && !await needPassword()) return;
@@ -167,7 +167,7 @@ class BackupScreen extends StatelessWidget {
                 : _ActionTile(
                     icon: Icons.add_to_drive,
                     title: 'Back up to your Google Drive',
-                    subtitle: 'Saved in a hidden Finverse folder. Google only stores the locked file and cannot read it.',
+                    subtitle: 'Saved in a hidden Fin2Life folder. Google only stores the locked file and cannot read it.',
                     actions: [
                       FilledButton.icon(
                         onPressed: m.busy ? null : () => _run(context, m.connectDrive, done: 'Google Drive connected.'),
@@ -247,7 +247,7 @@ class BackupScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'Backups are encrypted on this phone before they are saved anywhere. If you forget the backup password, '
-            'nobody can open them, not even Finverse.',
+            'nobody can open them, not even Fin2Life.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(color: colors.outline),
           ),
@@ -350,7 +350,7 @@ class _PasswordSetupDialogState extends State<_PasswordSetupDialog> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Write it down somewhere safe. If it is forgotten, nobody can open your backups, not even Finverse.',
+                'Write it down somewhere safe. If it is forgotten, nobody can open your backups, not even Fin2Life.',
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error, fontWeight: FontWeight.w600),
               ),
             ],
@@ -387,7 +387,7 @@ Future<void> restoreFromDrive(BuildContext context) async {
     final backups = await m.driveBackups();
     if (!context.mounted) return;
     if (backups.isEmpty) {
-      context.showSnack('There are no Finverse backups in this Google Drive yet.');
+      context.showSnack('There are no Fin2Life backups in this Google Drive yet.');
       return;
     }
     final when = DateFormat('d MMM yyyy, h:mm a');

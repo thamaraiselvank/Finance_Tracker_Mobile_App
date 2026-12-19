@@ -76,7 +76,7 @@ class _MoreScreenState extends State<MoreScreen> {
       if (capture)
         ('Automatic tracking', 'Payments come in by themselves', [
           (icon: Icons.inbox_outlined, title: 'Review inbox', subtitle: 'Payments from bank SMS, UPI apps and screenshots', page: const ReviewInboxScreen(), pro: null),
-          (icon: Icons.auto_awesome_outlined, title: 'Auto-categorise rules', subtitle: 'What Finverse learned from your choices', page: const CaptureRulesScreen(), pro: ProFeature.rules),
+          (icon: Icons.auto_awesome_outlined, title: 'Auto-categorise rules', subtitle: 'What Fin2Life learned from your choices', page: const CaptureRulesScreen(), pro: ProFeature.rules),
         ]),
       ('Your data', 'Bring data in, take it out, keep it safe', [
         (icon: Icons.upload_file, title: 'Import', subtitle: 'Bank statements & broker holdings', page: const ImportScreen(), pro: ProFeature.import),
@@ -157,7 +157,7 @@ class _MoreScreenState extends State<MoreScreen> {
               color: context.isPro ? null : Theme.of(context).colorScheme.tertiaryContainer,
               child: ListTile(
                 leading: const Icon(Icons.workspace_premium_outlined),
-                title: Text(context.isPro ? 'Finverse Pro is on' : 'Upgrade to Finverse Pro', style: const TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(context.isPro ? 'Fin2Life Pro is on' : 'Upgrade to Fin2Life Pro', style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(context.isPro ? 'Every feature unlocked' : 'Automatic tracking, wealth, insights, no limits'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => openUpgrade(context),
@@ -214,14 +214,14 @@ class _MoreScreenState extends State<MoreScreen> {
                 leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
                 title: Text('Sign out', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 onTap: () async {
-                  final ok = await confirmDialog(context, title: 'Sign out?', message: 'You will need to sign in again to use Finverse.', confirmLabel: 'Sign out');
+                  final ok = await confirmDialog(context, title: 'Sign out?', message: 'You will need to sign in again to use Fin2Life.', confirmLabel: 'Sign out');
                   if (ok && context.mounted) await context.read<AppState>().signOut();
                 },
               ),
           ]),
           const SizedBox(height: 16),
           Text(
-            state.isLocal ? 'Finverse mobile • offline, data stays on this phone' : 'Finverse mobile • ${Uri.parse(AppConfig.apiBaseUrl).host}',
+            state.isLocal ? 'Fin2Life mobile • offline, data stays on this phone' : 'Fin2Life mobile • ${Uri.parse(AppConfig.apiBaseUrl).host}',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),

@@ -74,7 +74,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const Center(child: FinverseLogo(size: 64)),
                   const SizedBox(height: 16),
-                  Text('Finverse', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('Fin2Life', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
                   Text(
                     _isLogin ? 'Sign in to your finance workspace' : 'Create your account',

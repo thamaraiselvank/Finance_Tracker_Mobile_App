@@ -48,20 +48,20 @@ Future<ExportFile> buildExportFile(
   ReportFonts? fonts,
 }) async {
   final date = _iso(now);
-  final base = tables.length == 1 ? 'finverse-${_slug(tables.single.title)}-$date' : 'finverse-export-$date';
+  final base = tables.length == 1 ? 'fin2life-${_slug(tables.single.title)}-$date' : 'fin2life-export-$date';
   switch (format) {
     case ExportFormat.xlsx:
       return ExportFile('$base.xlsx', buildXlsx(tables, currency: currency), format.mimeType);
     case ExportFormat.pdf:
       if (fonts == null) throw ArgumentError('fonts are needed for PDF');
-      final name = tables.length == 1 ? base : 'finverse-report-$date';
+      final name = tables.length == 1 ? base : 'fin2life-report-$date';
       return ExportFile('$name.pdf', await buildPdf(tables, currency: currency, now: now, ownerName: ownerName, fonts: fonts), format.mimeType);
     case ExportFormat.csv:
       if (tables.length == 1) return ExportFile('$base.csv', buildCsv(tables.single), format.mimeType);
       final zip = Archive();
       for (final t in tables) {
         final bytes = buildCsv(t);
-        zip.addFile(ArchiveFile('finverse-${_slug(t.title)}-$date.csv', bytes.length, bytes));
+        zip.addFile(ArchiveFile('fin2life-${_slug(t.title)}-$date.csv', bytes.length, bytes));
       }
       return ExportFile('$base-csv.zip', Uint8List.fromList(ZipEncoder().encode(zip)), 'application/zip');
   }
@@ -282,7 +282,7 @@ Future<Uint8List> buildPdf(List<ExportTable> tables, {required String currency, 
   final money = Money(currency);
   final green = PdfColor.fromHex('#047857');
   final grey = PdfColor.fromHex('#6B7280');
-  final doc = pw.Document(title: 'Finverse report', author: 'Finverse', creator: 'Finverse');
+  final doc = pw.Document(title: 'Fin2Life report', author: 'Fin2Life', creator: 'Fin2Life');
   final theme = pw.ThemeData.withFont(base: pw.Font.ttf(fonts.regular), bold: pw.Font.ttf(fonts.bold));
 
   String show(Object? v, CellKind kind) {
@@ -359,13 +359,13 @@ Future<Uint8List> buildPdf(List<ExportTable> tables, {required String currency, 
       footer: (ctx) => pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text('Made with Finverse on ${displayDate(now)}', style: pw.TextStyle(fontSize: 7, color: grey)),
+          pw.Text('Made with Fin2Life on ${displayDate(now)}', style: pw.TextStyle(fontSize: 7, color: grey)),
           pw.Text('Page ${ctx.pageNumber} of ${ctx.pagesCount}', style: pw.TextStyle(fontSize: 7, color: grey)),
         ],
       ),
       build: (ctx) => [
         pw.Text(
-          'Finverse report',
+          'Fin2Life report',
           style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: green),
         ),
         pw.SizedBox(height: 2),

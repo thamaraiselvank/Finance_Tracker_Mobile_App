@@ -405,7 +405,7 @@ class WealthGrowthCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Net worth today: ${m(nowWorth)}. Finverse notes it each day you open the app, so how it grows over time will show up here.',
+                'Net worth today: ${m(nowWorth)}. Fin2Life notes it each day you open the app, so how it grows over time will show up here.',
                 style: muted,
               ),
             ),

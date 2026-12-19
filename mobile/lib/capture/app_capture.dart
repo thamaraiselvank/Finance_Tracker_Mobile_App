@@ -15,7 +15,7 @@ const _channel = MethodChannel('finverse/capture');
 
 /// Moves payment notifications from UPI apps into the review inbox.
 ///
-/// The native listener queues them even while Finverse is closed; this drains
+/// The native listener queues them even while Fin2Life is closed; this drains
 /// the queue when the app starts and whenever it comes back to the foreground.
 class NotificationSync extends ChangeNotifier with WidgetsBindingObserver {
   NotificationSync(this.capture, {this.onAdded});
@@ -35,7 +35,7 @@ class NotificationSync extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Opens Android's Notification access screen, where the user switches
-  /// Finverse on. Access is re-checked when they come back.
+  /// Fin2Life on. Access is re-checked when they come back.
   Future<void> openSettings() => _channel.invokeMethod('openNotificationAccess');
 
   Future<void> refresh() async {
@@ -74,7 +74,7 @@ class NotificationSync extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
-/// Handles "Share to Finverse" from other apps (screenshots and text).
+/// Handles "Share to Fin2Life" from other apps (screenshots and text).
 class ShareCapture {
   ShareCapture(this.capture, this.navigatorKey, {this.onAdded});
 
@@ -125,7 +125,7 @@ Future<List<OcrLine>> readImageText(String path) async {
   }
 }
 
-/// Shown when something is shared to Finverse: reads it, adds the payment to
+/// Shown when something is shared to Fin2Life: reads it, adds the payment to
 /// the review inbox and says what happened.
 class SharedPaymentScreen extends StatefulWidget {
   const SharedPaymentScreen({super.key, required this.item, required this.capture, this.onAdded, this.ocr = readImageText});
@@ -217,7 +217,7 @@ class _SharedPaymentScreenState extends State<SharedPaymentScreen> {
       _Outcome.error => (Icons.error_outline, 'Could not read this', _error ?? ''),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Add to Finverse')),
+      appBar: AppBar(title: const Text('Add to Fin2Life')),
       body: ListView(padding: const EdgeInsets.all(24), children: [
         const SizedBox(height: 24),
         if (_outcome == _Outcome.working)

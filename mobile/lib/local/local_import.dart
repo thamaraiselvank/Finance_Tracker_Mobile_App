@@ -2,7 +2,7 @@
 ///
 /// The file is read here (CSV, .xlsx, bank "Excel" web pages, PDF with
 /// on-phone OCR for scanned pages); nothing is uploaded. Beyond the backend:
-/// - each row gets the type and category Finverse would give the same
+/// - each row gets the type and category Fin2Life would give the same
 ///   payment from an SMS (your rules, then built-in own-money rules, then a
 ///   keyword guess), so Zerodha settlements arrive as own money;
 /// - rows already in Money (from SMS, a notification, a screenshot, or an

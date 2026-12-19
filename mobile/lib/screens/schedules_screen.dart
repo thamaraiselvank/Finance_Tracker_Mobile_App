@@ -448,7 +448,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.autorenew),
             title: const Text('Auto debit'),
-            subtitle: const Text('The bank takes this by itself (EMI, chit, SIP, standing instruction). Finverse adds it to Money on the due date, so you don’t have to mark it paid. If the bank SMS also comes, it is matched with this bill and counted only once.'),
+            subtitle: const Text('The bank takes this by itself (EMI, chit, SIP, standing instruction). Fin2Life adds it to Money on the due date, so you don’t have to mark it paid. If the bank SMS also comes, it is matched with this bill and counted only once.'),
             value: _autoDebit,
             onChanged: (v) => setState(() => _autoDebit = v),
           ),

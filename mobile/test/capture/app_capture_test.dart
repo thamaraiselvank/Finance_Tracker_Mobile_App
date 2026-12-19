@@ -89,7 +89,7 @@ void main() {
     expect(item['description'], 'Rahul Sharma');
   });
 
-  group('Share to Finverse screen', () {
+  group('Share to Fin2Life screen', () {
     Widget app(Map<String, dynamic> item, {Future<List<OcrLine>> Function(String)? ocr}) => ChangeNotifierProvider(
           create: (_) => AppState(localServices(db).auth),
           child: MaterialApp(

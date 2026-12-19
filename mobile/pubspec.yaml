@@ -1,5 +1,5 @@
 name: finance_tracker_mobile
-description: "A new Flutter project."
+description: "Fin2Life: a private, offline money tracker."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -92,6 +92,8 @@ flutter:
   # backend/app/data/india_tax_rules.json (a test checks this).
   assets:
     - assets/tax/
+    # App logo shown inside the app.
+    - assets/icon/logo.png
     # Roboto (Apache License 2.0) for PDF reports: it has the rupee sign.
     - assets/fonts/
     # Licences of the app fonts below.
@@ -153,6 +155,8 @@ flutter_launcher_icons:
   ios: true
   image_path: "assets/icon/icon.png"
   adaptive_icon_background: "assets/icon/background.png"
+  # A full picture whose edges are already outside the safe area, so no inset.
   adaptive_icon_foreground: "assets/icon/foreground.png"
+  adaptive_icon_foreground_inset: 0
   remove_alpha_ios: true
   min_sdk_android: 21

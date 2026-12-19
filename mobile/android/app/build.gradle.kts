@@ -13,7 +13,7 @@ val keystoreProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
-// "Finverse UI" is the redesign, as a second app next to the normal one:
+// "Fin2Life UI" is the redesign, as a second app next to the normal one:
 // flutter build apk --dart-define=FINVERSE_VARIANT=ui
 val isUiVariant = (project.findProperty("dart-defines") as String? ?: "")
     .split(",")
@@ -41,7 +41,7 @@ android {
         // namespace above is only the Kotlin package, so it stays as it was.
         // The UI test copy keeps its old ID so it still updates in place.
         applicationId = if (isUiVariant) "com.finverse.finance_tracker_mobile.ui" else "com.tsverse.financialtracker"
-        manifestPlaceholders["appLabel"] = if (isUiVariant) "Finverse UI" else "Finverse"
+        manifestPlaceholders["appLabel"] = if (isUiVariant) "Fin2Life UI" else "Fin2Life"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

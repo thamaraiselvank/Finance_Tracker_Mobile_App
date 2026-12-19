@@ -340,7 +340,7 @@ class _CaptureBanner extends StatelessWidget {
       _ when sync.supported && !sync.granted => (
           Icons.sms_outlined,
           'Record payments automatically',
-          'Let Finverse read bank SMS on this phone. No typing.',
+          'Let Fin2Life read bank SMS on this phone. No typing.',
         ),
       _ => (Icons.inbox_outlined, '', ''),
     };
@@ -575,13 +575,13 @@ class _GetStarted extends StatelessWidget {
     final steps = <({String title, String note, bool done, VoidCallback onTap})>[
       (
         title: 'Add your monthly income',
-        note: 'Your salary lets Finverse work out what is safe to spend.',
+        note: 'Your salary lets Fin2Life work out what is safe to spend.',
         done: hasIncome,
         onTap: () => openPage(context, const ProfileScreen()).then((_) => onReturn()),
       ),
       if (sync != null && sync.supported)
         (
-          title: 'Let Finverse read bank SMS',
+          title: 'Let Fin2Life read bank SMS',
           note: 'Payments then come in by themselves. Nothing leaves your phone.',
           done: sync.granted,
           onTap: () => openInbox(context).then((_) => onReturn()),

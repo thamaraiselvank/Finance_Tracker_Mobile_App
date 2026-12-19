@@ -1,10 +1,10 @@
 /// Backups in the user's own Google Drive.
 ///
-/// Files go to Drive's hidden *app data* folder: only Finverse can see them
-/// (they don't show up in the Drive app and Finverse can't see anything
+/// Files go to Drive's hidden *app data* folder: only Fin2Life can see them
+/// (they don't show up in the Drive app and Fin2Life can't see anything
 /// else in the Drive). Only already-encrypted backup files are uploaded.
 ///
-/// Access uses Google's on-phone authorization (no Finverse server and no
+/// Access uses Google's on-phone authorization (no Fin2Life server and no
 /// Google sign-in screen inside the app). It needs the app to be registered
 /// once in Google Cloud: an Android OAuth client for the package name and
 /// signing certificate, with the Drive API turned on.
@@ -42,7 +42,7 @@ class DriveBackupStore {
   Future<void>? _init;
   Future<void> _ready() => _init ??= GoogleSignIn.instance.initialize();
 
-  /// Asks the user to allow Finverse to keep backups in their Drive (shows
+  /// Asks the user to allow Fin2Life to keep backups in their Drive (shows
   /// Google's account picker and consent). Returns the account's email when
   /// Drive reports it.
   Future<String?> connect() async {
@@ -96,7 +96,7 @@ class DriveBackupStore {
     return _file(file);
   }
 
-  /// Finverse backups in Drive, newest first.
+  /// Fin2Life backups in Drive, newest first.
   Future<List<DriveBackup>> list({bool interactive = false}) async {
     final query = Uri.encodeQueryComponent("name contains '.$backupExtension' and trashed = false");
     final result = await _json(
@@ -186,7 +186,7 @@ class DriveBackupStore {
       case GoogleSignInExceptionCode.interrupted:
         return const DriveCancelled();
       case GoogleSignInExceptionCode.uiUnavailable:
-        return const BackupException('Open Finverse and try again.');
+        return const BackupException('Open Fin2Life and try again.');
       default:
         final text = '${e.description} ${e.details}';
         if (text.contains('DEVELOPER_ERROR') ||
@@ -195,7 +195,7 @@ class DriveBackupStore {
             e.code == GoogleSignInExceptionCode.clientConfigurationError ||
             e.code == GoogleSignInExceptionCode.providerConfigurationError) {
           return const BackupException(
-            'Google Drive is not set up for this copy of Finverse yet. '
+            'Google Drive is not set up for this copy of Fin2Life yet. '
             'Use "Save backup file" instead; you can pick Google Drive in the save screen.',
           );
         }

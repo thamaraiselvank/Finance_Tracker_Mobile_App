@@ -6,7 +6,7 @@ import '../core/pro.dart';
 import '../core/theme.dart';
 import '../widgets/pieces.dart';
 
-/// Profile → Colour themes ("Finverse Skins"). Each card is a small picture
+/// Profile → Colour themes ("Fin2Life Skins"). Each card is a small picture
 /// of Home in that theme, in the light or dark mode now on screen. Two are
 /// free; the rest need Pro but can still be looked at.
 class ThemesScreen extends StatelessWidget {
@@ -18,7 +18,7 @@ class ThemesScreen extends StatelessWidget {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(skin.name),
-          content: const Text('This colour theme is part of Finverse Pro. Free includes Midnight & Electric Lime and Swiss Monochrome.'),
+          content: const Text('This colour theme is part of Fin2Life Pro. Free includes Midnight & Electric Lime and Swiss Monochrome.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('See Pro')),

@@ -1364,7 +1364,7 @@ class InsightEngine {
         'See what came in, what went out and what you saved.');
 
     add('checkin', 'checkin', at(today.add(const Duration(days: 3)), 20), 'Catch up on your money',
-        'Open Finverse to pick up new bank payments and see this week\'s insights.');
+        'Open Fin2Life to pick up new bank payments and see this week\'s insights.');
 
     out.sort((a, b) => (a['at'] as String).compareTo(b['at'] as String));
     return out;

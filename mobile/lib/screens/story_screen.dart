@@ -517,7 +517,7 @@ class WrappedCard extends StatelessWidget {
                   ]),
                 ),
               const Spacer(),
-              Text('Finverse · my money data stays on my phone', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.8))),
+              Text('Fin2Life · my money data stays on my phone', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.8))),
             ]),
           ),
         ),
@@ -545,10 +545,10 @@ class _SharePageState extends State<_SharePage> {
       final image = await box.toImage(pixelRatio: 3);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
-      final file = File('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}finverse-wrapped.png');
+      final file = File('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}fin2life-wrapped.png');
       await file.writeAsBytes(data!.buffer.asUint8List());
       final name = personalityOf(widget.story).name;
-      await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'image/png')], text: 'My money personality this month: $name. Made with Finverse.'));
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'image/png')], text: 'My money personality this month: $name. Made with Fin2Life.'));
     } catch (_) {
       if (mounted) context.showSnack('Could not make the picture. Please try again.', error: true);
     } finally {

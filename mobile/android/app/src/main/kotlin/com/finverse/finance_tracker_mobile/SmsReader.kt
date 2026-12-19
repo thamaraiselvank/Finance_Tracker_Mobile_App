@@ -12,7 +12,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 /**
- * Reads bank and payment SMS from the phone's inbox for Finverse.
+ * Reads bank and payment SMS from the phone's inbox for Fin2Life.
  *
  * Privacy: only messages from alphanumeric sender IDs (like "AX-HDFCBK") are
  * returned. Messages from personal phone numbers never leave this class.

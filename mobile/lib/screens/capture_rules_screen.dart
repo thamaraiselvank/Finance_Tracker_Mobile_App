@@ -348,7 +348,7 @@ class _CaptureRulesScreenState extends State<CaptureRulesScreen> {
               icon: Icons.auto_awesome_outlined,
               title: 'No rules yet',
               message: 'When you add a payment from the review inbox, or tap its category and choose '
-                  '"Do the same for payments like this", Finverse remembers it here.',
+                  '"Do the same for payments like this", Fin2Life remembers it here.',
             )
           else ...[
             Padding(

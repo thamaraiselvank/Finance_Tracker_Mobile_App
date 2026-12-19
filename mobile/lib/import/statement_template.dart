@@ -38,7 +38,7 @@ const _examples = <List<Object?>>[
 ExportFile statementTemplate(ExportFormat format, {required String currency, List<Map<String, dynamic>> categories = const []}) {
   const sheet = _Sheet('Transactions', columns: _columns, rows: _examples);
   if (format == ExportFormat.csv) {
-    return ExportFile('finverse-statement-template.csv', buildCsv(sheet), format.mimeType);
+    return ExportFile('fin2life-statement-template.csv', buildCsv(sheet), format.mimeType);
   }
   String names(String type) => [for (final c in categories) if (c['type'] == type) c['name']].join(', ');
   final help = _Sheet('How to fill', columns: const [
@@ -49,10 +49,10 @@ ExportFile statementTemplate(ExportFormat format, {required String currency, Lis
     ['Description', 'What it was for, or who you paid.'],
     ['Amount', 'Only the number, without a minus sign.'],
     ['Type', 'Income or Expense.'],
-    ['Category', 'Can be left empty: Finverse suggests one.'],
+    ['Category', 'Can be left empty: Fin2Life suggests one.'],
     if (names('INCOME').isNotEmpty) ['Income categories', names('INCOME')],
     if (names('EXPENSE').isNotEmpty) ['Expense categories', names('EXPENSE')],
     ['Example rows', 'Write over them. Rows starting with "$templateExamplePrefix" start unticked when you import.'],
   ]);
-  return ExportFile('finverse-statement-template.xlsx', buildXlsx([sheet, help], currency: currency), ExportFormat.xlsx.mimeType);
+  return ExportFile('fin2life-statement-template.xlsx', buildXlsx([sheet, help], currency: currency), ExportFormat.xlsx.mimeType);
 }

@@ -2,7 +2,7 @@
 /// HTTP or the database directly.
 ///
 /// Today each interface is implemented by a `Remote…` class that calls the
-/// Finverse backend (see `remote/remote_services.dart`). In the local-first
+/// Fin2Life backend (see `remote/remote_services.dart`). In the local-first
 /// version each one is replaced by a `Local…` class backed by SQLite on the
 /// phone, one area at a time, without changing the screens.
 ///
@@ -201,7 +201,7 @@ abstract class AiService {
 }
 
 /// A message that may describe a payment: a bank SMS today, later also UPI
-/// app notifications and text shared to Finverse.
+/// app notifications and text shared to Fin2Life.
 class CapturedMessage {
   const CapturedMessage({required this.source, required this.sender, required this.body, required this.receivedAt, this.parsed});
 

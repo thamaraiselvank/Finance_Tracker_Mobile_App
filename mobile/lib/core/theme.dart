@@ -196,7 +196,7 @@ Look _dark({
       onLead: onLead,
     );
 
-/// A colour theme ("Finverse Skin"): a name and its light and dark looks.
+/// A colour theme ("Fin2Life Skin"): a name and its light and dark looks.
 class Skin {
   const Skin({required this.id, required this.name, required this.feel, required this.free, required this.light, required this.dark});
   final String id, name, feel;
@@ -211,7 +211,7 @@ class Skins {
   static final lime = Skin(
     id: 'lime',
     name: 'Midnight & Electric Lime',
-    feel: 'Bold and modern. The Finverse signature.',
+    feel: 'Bold and modern. The Fin2Life signature.',
     free: true,
     // Lime is never used for text on white: in light mode it fills things
     // (the top of Home, the selected tab) and text on it is near-black.

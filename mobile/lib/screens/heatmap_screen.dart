@@ -162,7 +162,7 @@ class _Body extends StatelessWidget {
         )
       else
         Block(
-          onTap: () => openUpgrade(context, reason: 'The full-year calendar is in Finverse Pro.'),
+          onTap: () => openUpgrade(context, reason: 'The full-year calendar is in Fin2Life Pro.'),
           child: Row(children: [
             CircleAvatar(radius: 22, backgroundColor: look.track, child: Icon(Icons.grid_view_rounded, color: look.navOn)),
             const SizedBox(width: 14),

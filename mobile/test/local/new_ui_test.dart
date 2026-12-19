@@ -248,7 +248,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Lavender Cloud'));
       await t.pumpAndSettle();
-      expect(find.textContaining('part of Finverse Pro'), findsOneWidget);
+      expect(find.textContaining('part of Fin2Life Pro'), findsOneWidget);
       await t.tap(find.text('Not now'));
       await t.pumpAndSettle();
       expect(state.skinId, 'lime');

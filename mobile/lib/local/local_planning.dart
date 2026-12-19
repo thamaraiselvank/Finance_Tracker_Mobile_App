@@ -239,7 +239,7 @@ class LocalTaxService implements TaxService {
       'stored_profile_currency': currency,
       'currency_warning': inr
           ? null
-          : 'Your profile currency is $currency; Finverse skipped monetary auto-suggestions to avoid treating those amounts as INR. Enter verified INR tax-year amounts manually.',
+          : 'Your profile currency is $currency; Fin2Life skipped monetary auto-suggestions to avoid treating those amounts as INR. Enter verified INR tax-year amounts manually.',
       'period_start': dateOnly(periodStart),
       'period_end': dateOnly(periodEnd),
       'as_of': dateOnly(asOf),

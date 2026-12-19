@@ -6,7 +6,7 @@ import '../services/errors.dart';
 import '../widgets/common.dart';
 
 const _welcome =
-    "Hi! I'm your Finverse financial assistant. Ask about your spending, savings, debt, investments, insurance, or goals. I'll use the financial information saved in your account to help answer.";
+    "Hi! I'm your Fin2Life financial assistant. Ask about your spending, savings, debt, investments, insurance, or goals. I'll use the financial information saved in your account to help answer.";
 
 class _Msg {
   final bool fromUser;

@@ -61,7 +61,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /**
-     * "Share to Finverse": text (an SMS, a payment message) or an image (a
+     * "Share to Fin2Life": text (an SMS, a payment message) or an image (a
      * payment screenshot). Images are copied into the app's private cache so
      * Dart can read them with on-phone OCR; nothing leaves the phone.
      */

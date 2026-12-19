@@ -169,7 +169,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 }
 
-/// Which notifications Finverse sends.
+/// Which notifications Fin2Life sends.
 class NotificationSettingsScreen extends StatelessWidget {
   const NotificationSettingsScreen({super.key});
 
@@ -187,7 +187,7 @@ class NotificationSettingsScreen extends StatelessWidget {
             color: theme.colorScheme.errorContainer,
             child: ListTile(
               leading: Icon(Icons.notifications_off_outlined, color: theme.colorScheme.onErrorContainer),
-              title: Text('Notifications are off for Finverse', style: TextStyle(color: theme.colorScheme.onErrorContainer, fontWeight: FontWeight.w700)),
+              title: Text('Notifications are off for Fin2Life', style: TextStyle(color: theme.colorScheme.onErrorContainer, fontWeight: FontWeight.w700)),
               subtitle: Text('Allow them in Android settings to get alerts and reminders.', style: TextStyle(color: theme.colorScheme.onErrorContainer)),
               trailing: FilledButton(onPressed: alerts.requestPermission, child: const Text('Allow')),
             ),
@@ -231,6 +231,6 @@ class NotificationSettingsScreen extends StatelessWidget {
     'bill': 'The day before a bill or EMI is due, and a week before a policy renews',
     'income': 'When a regular income (like salary) is later than usual',
     'summary': 'On the 1st: what came in, what went out, what you saved',
-    'checkin': 'If you have not opened Finverse for 3 days, to pick up new payments',
+    'checkin': 'If you have not opened Fin2Life for 3 days, to pick up new payments',
   };
 }

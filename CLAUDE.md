@@ -1,4 +1,4 @@
-# CLAUDE.md — Finverse Mobile
+# CLAUDE.md — Fin2Life (formerly Finverse) Mobile
 
 Read this first in every new chat. It covers what the project is, what is
 done, how the code is organised, and what comes next. Feature details for
@@ -6,10 +6,15 @@ users are in [README.md](README.md); this file is for working on the code.
 
 ## What we are building
 
-**Finverse** is a personal-finance app (Flutter, Android first). It started
+**Fin2Life** (named by the user on 2026-12-19; Play Store title "Fin2Life: Financial Tracker"; it was
+"Finverse" before, and older notes below still say that) is a personal-finance app (Flutter, Android first). It started
 as the mobile version of a web app with a FastAPI backend. We are turning it
 into a **local-first, offline app**:
 
+- **Use "Fin2Life" in all UI text.** Internal names stay `finverse` on purpose: `finverse.db`, storage keys,
+  channels, the backup marker (`'app', 'Finverse'`), class names and `FINVERSE_*` build flags. Renaming those
+  loses users' data or breaks old backups.
+- Icons come from `design/logo/` through `tools/make_icons.py`.
 - All data lives in an **encrypted SQLite database on the phone**. There is no
   account, no sign-in and no server.
 - Users should not have to type transactions: payments arrive automatically

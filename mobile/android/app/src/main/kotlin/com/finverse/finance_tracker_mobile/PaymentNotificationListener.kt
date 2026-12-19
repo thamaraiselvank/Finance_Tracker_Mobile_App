@@ -14,7 +14,7 @@ import org.json.JSONObject
  * Privacy: Android shows every notification to a listener, but this one
  * immediately drops anything that is not (a) from the payment apps below and
  * (b) about an amount of money. Kept notifications are stored only in the
- * app's private storage until Finverse next opens and moves them into the
+ * app's private storage until Fin2Life next opens and moves them into the
  * review inbox. Nothing is uploaded.
  *
  * The user turns this on once in Android Settings > Notification access.

@@ -166,7 +166,7 @@ class _LocalDataCardState extends State<_LocalDataCard> {
         SwitchListTile(
           secondary: const Icon(Icons.fingerprint),
           title: const Text('App lock'),
-          subtitle: const Text('Ask for fingerprint, face or phone PIN when opening Finverse'),
+          subtitle: const Text('Ask for fingerprint, face or phone PIN when opening Fin2Life'),
           value: lock.enabled,
           onChanged: _busy ? null : (v) => _toggle(lock, v),
         ),

@@ -127,7 +127,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Let's personalise Finverse"),
+        title: const Text("Let's personalise Fin2Life"),
         actions: [
           if (!context.read<AppState>().isLocal)
             TextButton(onPressed: () => context.read<AppState>().signOut(), child: const Text('Sign out')),
@@ -159,7 +159,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.restore),
-                title: const Text('Used Finverse before?'),
+                title: const Text('Used Fin2Life before?'),
                 subtitle: const Text('Restore a backup file instead of starting fresh'),
                 trailing: OutlinedButton(onPressed: _busy ? null : () => restoreFromFile(context), child: const Text('Restore')),
               ),

@@ -87,7 +87,7 @@ void main() {
     test('Excel: one sheet per section, real numbers and dates, readable back', () async {
       final tables = await buildExportTables(s, novemberOnly({ExportSection.transactions, ExportSection.holdings}), today: today);
       final file = await buildExportFile(tables, ExportFormat.xlsx, currency: 'INR', now: today);
-      expect(file.name, 'finverse-export-2026-11-24.xlsx');
+      expect(file.name, 'fin2life-export-2026-11-24.xlsx');
       final sheets = readXlsx(file.bytes);
       expect(sheets.keys, ['Transactions', 'Wealth holdings']);
       final tx = sheets['Transactions']!;
@@ -108,7 +108,7 @@ void main() {
     test('CSV: Excel-friendly, quoted, formulas defused', () async {
       final tables = await buildExportTables(s, novemberOnly({ExportSection.transactions}), today: today);
       final file = await buildExportFile(tables, ExportFormat.csv, currency: 'INR', now: today);
-      expect(file.name, 'finverse-transactions-2026-11-24.csv');
+      expect(file.name, 'fin2life-transactions-2026-11-24.csv');
       expect(file.bytes.take(3), [0xEF, 0xBB, 0xBF]);
       final lines = utf8.decode(file.bytes.sublist(3)).split('\r\n');
       expect(lines[0], 'Date,Description,Type,Category,Subcategory,Account,Amount,Notes,Tags,Source');
@@ -122,9 +122,9 @@ void main() {
     test('CSV of several sections comes as one zip', () async {
       final tables = await buildExportTables(s, ExportOptions(sections: {ExportSection.goals, ExportSection.accounts}), today: today);
       final file = await buildExportFile(tables, ExportFormat.csv, currency: 'INR', now: today);
-      expect(file.name, 'finverse-export-2026-11-24-csv.zip');
+      expect(file.name, 'fin2life-export-2026-11-24-csv.zip');
       final names = [for (final f in ZipDecoder().decodeBytes(file.bytes).files) f.name];
-      expect(names, ['finverse-accounts-2026-11-24.csv', 'finverse-goals-2026-11-24.csv']);
+      expect(names, ['fin2life-accounts-2026-11-24.csv', 'fin2life-goals-2026-11-24.csv']);
     });
 
     test('PDF report with the rupee sign and many pages', () async {
@@ -134,7 +134,7 @@ void main() {
       final tables = await buildExportTables(s, novemberOnly({ExportSection.transactions, ExportSection.holdings, ExportSection.goals}), today: today);
       final fonts = ReportFonts(_font('Regular'), _font('Bold'));
       final file = await buildExportFile(tables, ExportFormat.pdf, currency: 'INR', now: today, ownerName: 'Asha', fonts: fonts);
-      expect(file.name, 'finverse-report-2026-11-24.pdf');
+      expect(file.name, 'fin2life-report-2026-11-24.pdf');
       expect(latin1.decode(file.bytes.sublist(0, 5)), '%PDF-');
       expect(RegExp(r'/Type\s*/Page\b').allMatches(latin1.decode(file.bytes)).length, greaterThan(2));
     });

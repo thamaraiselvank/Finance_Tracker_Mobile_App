@@ -490,7 +490,7 @@ class LocalCaptureService implements CaptureService {
     _db.execute('UPDATE transactions SET ${columns.keys.map((c) => '$c = ?').join(', ')} WHERE id = ?', [...columns.values, row['id']]);
   }
 
-  /// The type and category Finverse would give a payment with this text,
+  /// The type and category Fin2Life would give a payment with this text,
   /// for other ways of adding payments (statement import). [direction] is
   /// IN or OUT. Returns `type` (INCOME / EXPENSE / TRANSFER / IGNORE),
   /// `category_id`, `subcategory_id`, `rule_id`, `source` (RULE, BUILTIN,

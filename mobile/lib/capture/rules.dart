@@ -1,4 +1,4 @@
-/// How Finverse recognises "a message like this one" so that a choice made
+/// How Fin2Life recognises "a message like this one" so that a choice made
 /// once (type, category, account) is applied automatically next time.
 ///
 /// A captured payment is matched to a remembered rule by, in order of

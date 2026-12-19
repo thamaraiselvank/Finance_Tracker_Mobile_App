@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- allowBackup is off: the local database is encrypted with a key kept in
          the Android Keystore, which is not backed up, so an auto-restored copy
-         could never be opened. Finverse has its own encrypted backup instead. -->
+         could never be opened. Fin2Life has its own encrypted backup instead. -->
     <application
         android:label="${appLabel}"
         android:name="${applicationName}"
@@ -40,7 +40,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- "Share to Finverse": payment screenshots and payment text. -->
+            <!-- "Share to Fin2Life": payment screenshots and payment text. -->
             <intent-filter android:label="Add to ${appLabel}">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -53,7 +53,7 @@
             </intent-filter>
         </activity>
         <!-- Reads payment notifications from UPI apps (only after the user
-             turns on Notification access for Finverse in Android Settings). -->
+             turns on Notification access for Fin2Life in Android Settings). -->
         <service
             android:name=".PaymentNotificationListener"
             android:label="${appLabel} payment capture"

@@ -24,7 +24,7 @@ import '../local/local_db.dart';
 import '../local/schema.dart';
 import '../services/errors.dart';
 
-/// File name extension for Finverse backups.
+/// File name extension for Fin2Life backups.
 const backupExtension = 'fvbackup';
 
 /// PBKDF2 rounds for the backup key (OWASP 2023 figure for PBKDF2-SHA256).
@@ -153,15 +153,15 @@ BackupContents readBackupFile(String path, String password, {int kdfIterations =
     db.select('SELECT count(*) FROM sqlite_master');
   } on SqliteException {
     db.close();
-    throw const BackupException('Wrong password, or this file is not a Finverse backup.');
+    throw const BackupException('Wrong password, or this file is not a Fin2Life backup.');
   }
   try {
     final hasInfo = db.select("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '$_infoTable'").isNotEmpty;
-    if (!hasInfo) throw const BackupException('This file is not a Finverse backup.');
+    if (!hasInfo) throw const BackupException('This file is not a Fin2Life backup.');
     final info = {for (final r in db.select('SELECT key, value FROM $_infoTable')) r['key'] as String: r['value'] as String?};
     final version = db.select('PRAGMA user_version').first.values.first as int;
     if ((int.tryParse(info['format'] ?? '') ?? 99) > _formatVersion || version > migrations.length) {
-      throw const BackupException('This backup was made by a newer version of Finverse. Update the app, then restore it.');
+      throw const BackupException('This backup was made by a newer version of Fin2Life. Update the app, then restore it.');
     }
     final check = db.select('PRAGMA quick_check').first.values.first;
     if (check != 'ok') throw const BackupException('This backup file is damaged and cannot be restored.');
@@ -218,10 +218,10 @@ void checkBackupPassword(String password) {
   }
 }
 
-/// File name for a backup made at [time], e.g. `finverse-2026-11-24-0930.fvbackup`.
+/// File name for a backup made at [time], e.g. `fin2life-2026-11-24-0930.fvbackup`.
 String backupFileName(DateTime time) {
   String two(int n) => n.toString().padLeft(2, '0');
-  return 'finverse-${time.year}-${two(time.month)}-${two(time.day)}-${two(time.hour)}${two(time.minute)}.$backupExtension';
+  return 'fin2life-${time.year}-${two(time.month)}-${two(time.day)}-${two(time.hour)}${two(time.minute)}.$backupExtension';
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-/// Implementations of the service interfaces that call the Finverse backend.
+/// Implementations of the service interfaces that call the Fin2Life backend.
 ///
 /// These are temporary: each one is replaced by a local (SQLite) version as
 /// the app moves to local-first. They send exactly the same requests the

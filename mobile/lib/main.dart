@@ -59,7 +59,7 @@ Future<void> main() async {
   await prefs.init();
 
   // Phone-only version: automatic capture into the review inbox from bank
-  // SMS, UPI app notifications and "Share to Finverse".
+  // SMS, UPI app notifications and "Share to Fin2Life".
   final capture = services.capture;
   SmsSync? sms;
   NotificationSync? notifications;
@@ -119,7 +119,7 @@ class FinverseApp extends StatelessWidget {
     Palette.skin = skin;
     return MaterialApp(
       navigatorKey: navigatorKey,
-      title: 'Finverse',
+      title: 'Fin2Life',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light, skin),
       darkTheme: buildTheme(Brightness.dark, skin),
@@ -173,7 +173,7 @@ class _StartupError extends StatelessWidget {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Icon(Icons.error_outline, size: 48),
               const SizedBox(height: 16),
-              const Text('Finverse could not open your data on this phone.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Fin2Life could not open your data on this phone.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Text(message, textAlign: TextAlign.center),
             ]),
@@ -190,15 +190,9 @@ class FinverseLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.28),
-        color: const Color(0xFF0B4F49),
-      ),
-      child: Text('F', style: figure(size * 0.56, color: Look.sun)),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.25),
+      child: Image.asset('assets/icon/logo.png', width: size, height: size),
     );
   }
 }

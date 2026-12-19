@@ -1,6 +1,6 @@
 /// App-wide configuration.
 ///
-/// The API base URL defaults to the live deployed Finverse backend.
+/// The API base URL defaults to the live deployed Fin2Life backend.
 /// To point the app at a different backend (for example a local copy
 /// running on your laptop), pass it at build/run time:
 ///
@@ -11,7 +11,7 @@ class AppConfig {
     defaultValue: 'https://finverse-api-1079638201272.asia-south1.run.app/api',
   );
 
-  static const String appName = 'Finverse';
+  static const String appName = 'Fin2Life';
 
   /// Where data lives:
   ///  * `local` (default, the Play Store app): everything on the phone in an

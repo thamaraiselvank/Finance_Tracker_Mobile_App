@@ -48,7 +48,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// Shows the phone's unlock prompt. Returns true when unlocked.
   Future<bool> unlock() async {
     if (_authenticating) return false;
-    final ok = await _authenticate('Unlock Finverse');
+    final ok = await _authenticate('Unlock Fin2Life');
     if (ok) {
       locked = false;
       notifyListeners();
@@ -129,7 +129,7 @@ class _AppLockGateState extends State<AppLockGate> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.lock_outline, size: 56, color: theme.colorScheme.primary),
               const SizedBox(height: 16),
-              Text('Finverse is locked', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+              Text('Fin2Life is locked', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Text('Use your fingerprint, face or phone PIN to continue.', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 24),
