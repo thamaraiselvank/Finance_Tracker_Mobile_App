@@ -138,7 +138,21 @@ All reading happens on the device. SMS content is never uploaded, shared or sold
 The app explains this before asking. Access is optional, the user chooses how far back to read, and it can be turned off in Android settings at any time. There is no other way to record bank transactions automatically on the device, because many payments, such as card, NEFT and salary, are reported to the customer by SMS.
 <!-- /sms -->
 
-**Steps for the reviewer**
+**Instructions for review** (the real form has one box, 500 characters at most; this is the text to use)
+
+```
+READ_SMS is used only to record income and spending from bank SMS. SMS are read on the phone and never uploaded. Personal messages are skipped.
+
+No sign-in is needed.
+1. Skip the welcome screens. Enter any name and income, then tap Next, Next, Finish.
+2. Tap the inbox icon at the top right of Home.
+3. Tap Allow SMS access and accept.
+4. Choose how far back to read.
+5. Add or ignore each payment. Added ones show in Money.
+The phone needs a bank transaction SMS. See the video.
+```
+
+**Steps for the reviewer** (longer version, if Google asks for more)
 
 <!-- steps -->
 1. Open the app and tap Skip on the welcome screens.
