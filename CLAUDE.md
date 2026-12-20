@@ -183,9 +183,10 @@ and `pro_lifetime` (one-time). Ownership is re-checked on open and resume; the l
    Android OAuth client for `com.tsverse.financialtracker` with the
    release SHA-1, and enable the Drive API. As of 2026-11-24 this was not done,
    so Drive backup will not sign in until it is.
-5. Offline build is now the default (done 2026-12-07). Prepare for Play Store: SMS
+5. Privacy policy is live (2026-12-20) and linked in Profile → Settings (`AppConfig.privacyPolicyUrl`). Keep the site
+   and `store/privacy-policy.html` the same. Offline build is now the default (done 2026-12-07). Prepare for Play Store: SMS
    permission declaration ("SMS-based money management"), notification-listener
-   disclosure, privacy policy, proper release signing.
+   disclosure.
 6. Later: merge `local-first` into `main` (only when the user asks).
 
 ## Design rules (colours and text): follow these in every change

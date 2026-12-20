@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../core/app_state.dart';
@@ -48,6 +49,19 @@ class _MoreScreenState extends State<MoreScreen> {
   String _query = '';
 
   void _push(BuildContext context, Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+  /// Opens the policy in the browser; if that fails, shows the address instead.
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(AppConfig.privacyPolicyUrl), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // No browser on this phone: handled below.
+    }
+    if (!opened && context.mounted) {
+      context.showSnack('Could not open the browser. Read it at ${AppConfig.privacyPolicyUrl}', error: true);
+    }
+  }
 
   /// A menu row. With [pro], free users see a 🔒 PRO badge and a locked page.
   Widget _row(BuildContext context, _Item x) => ListTile(
@@ -206,6 +220,14 @@ class _MoreScreenState extends State<MoreScreen> {
                   await prefs.resetTips();
                   if (context.mounted) context.showSnack('Tips are back. Open Home to see them.');
                 },
+              ),
+            if (state.isLocal)
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacy policy'),
+                subtitle: const Text('What Fin2Life reads, and why it stays on your phone'),
+                trailing: const Icon(Icons.open_in_new, size: 20),
+                onTap: () => _openPrivacyPolicy(context),
               ),
             if (ProStatus.devTools && state.isLocal)
               _row(context, (icon: Icons.developer_mode_outlined, title: 'Developer', subtitle: 'Pretend Pro on / off (test builds only)', page: const DeveloperScreen(), pro: null)),

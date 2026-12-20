@@ -13,6 +13,10 @@ class AppConfig {
 
   static const String appName = 'Fin2Life';
 
+  /// Google Play needs this both in Play Console and inside the app. The text
+  /// is kept in `store/privacy-policy.html`.
+  static const String privacyPolicyUrl = 'https://sites.google.com/view/tsverse/home/fin2life/fin2life-privacy-policy';
+
   /// Where data lives:
   ///  * `local` (default, the Play Store app): everything on the phone in an
   ///    encrypted SQLite database, no sign-in and no server.

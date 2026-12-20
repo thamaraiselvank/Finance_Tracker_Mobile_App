@@ -1,3 +1,4 @@
+import 'package:finance_tracker_mobile/config.dart';
 import 'package:finance_tracker_mobile/core/app_state.dart';
 import 'package:finance_tracker_mobile/core/format.dart';
 import 'package:finance_tracker_mobile/core/month_math.dart';
@@ -9,6 +10,7 @@ import 'package:finance_tracker_mobile/local/local_services.dart';
 import 'package:finance_tracker_mobile/screens/feed_screen.dart';
 import 'package:finance_tracker_mobile/screens/goal_tank.dart';
 import 'package:finance_tracker_mobile/screens/home_shell.dart';
+import 'package:finance_tracker_mobile/screens/more_screen.dart';
 import 'package:finance_tracker_mobile/screens/review_inbox_screen.dart';
 import 'package:finance_tracker_mobile/screens/story_screen.dart';
 import 'package:finance_tracker_mobile/screens/themes_screen.dart';
@@ -291,6 +293,23 @@ void main() {
       await t.tap(find.byTooltip('Inbox').first);
       await t.pumpAndSettle();
       expect(find.text('All caught up'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('Profile has a privacy policy link that opens our site', (t) async {
+      final opened = <String>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/url_launcher'), (call) async {
+        if (call.method == 'launch') opened.add((call.arguments as Map)['url'] as String);
+        return true;
+      });
+      addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/url_launcher'), null));
+      await show(t, const MoreScreen());
+      await t.scrollUntilVisible(find.text('Privacy policy'), 300, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+      await t.ensureVisible(find.text('Privacy policy'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Privacy policy'));
+      await t.pumpAndSettle();
+      expect(opened, [AppConfig.privacyPolicyUrl]);
       expect(t.takeException(), isNull);
     });
 
