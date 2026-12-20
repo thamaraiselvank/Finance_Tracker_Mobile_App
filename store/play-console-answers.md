@@ -80,7 +80,7 @@ Questions or ideas? tsverse.ai@gmail.com
 |---|---|
 | App icon (512 × 512) | `store/play-icon-512.png` |
 | Feature graphic (1024 × 500) | `store/feature-graphic-1024x500.png` |
-| Phone screenshots (2 to 8; aim for 6) | You take these. See section 9. |
+| Phone screenshots (2 to 8; aim for 6) | Upload the 6 pictures in `store/play-store-ready/`, in number order |
 
 **Store settings:** category **Finance**, website `https://sites.google.com/view/tsverse/home`
 
@@ -198,7 +198,13 @@ The ids must match exactly.
 
 Make them active, and available in India only for now. Add your Gmail under Settings → License testing before you test buying.
 
-## 9. Screenshots to take
+## 9. Screenshots (done)
+
+The 6 pictures are in `store/play-store-ready/`. They are the app's real screens with invented sample data.
+To make them again after a design change: `python tools/make_store_screenshots.py`.
+The edited SMS video is in the same folder on this PC only (not in Git).
+
+The earlier plan, for reference:
 
 Use sample data, not your real money. Light mode, no notifications showing. Turn Pretend Pro on only for Goals and Wealth.
 

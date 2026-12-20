@@ -32,3 +32,7 @@ release/Fin2Life-test.apk
 
 # Instagram videos and their tools (kept only on this PC)
 marketing/
+
+# Raw phone screenshots and recordings (may show real money details)
+store/screenshots/
+store/play-store-ready/*.mp4
