@@ -1,15 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-const _topics = [
-  ('Money and transactions', 'Record income, spending, accounts and monthly budgets.', 'Add one recent income or expense, or import a statement and review it before saving.'),
-  ('Goals', 'Track a future target, how much you have set aside, and the date you hope to reach it.', 'Choose a name, target amount, current savings and a target date. A goal is a plan, not a guarantee.'),
-  ('Wealth and net worth', 'See the value of things you own alongside debts you owe.', 'Add an account or asset. Net worth = total assets − total liabilities.'),
-  ('Debts', 'Track balances, interest rates, monthly payments and payoff plans.', 'Enter the current balance and rate from your loan statement, then compare payoff strategies.'),
-  ('Insurance', 'Keep policy types, cover amounts, premiums and renewal dates together.', 'Add the details shown on your policy documents.'),
-  ('Bills & recurring', 'See what is due soon – rent, EMIs, subscriptions, salary.', 'Add each regular payment once; mark it paid when it happens.'),
-  ('Calculators', 'Explore estimates for loans, returns and retirement.', 'Try sample values first. Results depend on the assumptions you enter.'),
-  ('AI advisor', 'Ask questions about the financial information you have saved.', 'Try: "How much did I spend last month?" or "How is my goal progressing?"'),
-];
+import '../config.dart';
+import '../widgets/top_actions.dart';
+import 'guide_screen.dart';
 
 const _terms = [
   ('Asset', 'Something you own that has financial value, such as a bank balance, investment or property.'),
@@ -53,18 +46,16 @@ class _LearnScreenState extends State<LearnScreen> {
         Text("You don't need investing experience. Start with what you know and come back here whenever you need.",
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline)),
         const SizedBox(height: 16),
-        Card(
-          child: Column(children: [
-            for (final (title, what, first) in _topics)
-              ExpansionTile(
-                title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(what),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                expandedAlignment: Alignment.centerLeft,
-                children: [Text('First step: $first')],
-              ),
-          ]),
-        ),
+        if (AppConfig.isLocal)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: const Text('How Fin2Life works', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('Every feature, with short steps'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openPage(context, const GuideScreen()),
+            ),
+          ),
         const SizedBox(height: 20),
         Text('Glossary', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),

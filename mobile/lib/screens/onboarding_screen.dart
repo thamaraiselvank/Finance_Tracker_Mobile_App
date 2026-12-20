@@ -6,6 +6,7 @@ import '../core/app_state.dart';
 import '../core/format.dart';
 import '../widgets/common.dart';
 import 'backup_screen.dart';
+import 'welcome_screen.dart';
 
 /// 3-step setup shown to new users, mirroring the web onboarding.
 class OnboardingScreen extends StatefulWidget {
@@ -19,6 +20,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _formKey = GlobalKey<FormState>();
   int _step = 0;
   bool _busy = false;
+
+  /// The phone app first says what it does, then asks its questions.
+  late bool _welcome = context.read<AppState>().isLocal;
   late String _currency;
   late final TextEditingController _name, _income, _expense, _emergency, _age, _retireAge, _dependents;
   double _savingsRate = 30;
@@ -82,6 +86,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_welcome) return WelcomeScreen(onDone: () => setState(() => _welcome = false));
     final theme = Theme.of(context);
     final symbol = Money(_currency).symbol;
     final steps = [

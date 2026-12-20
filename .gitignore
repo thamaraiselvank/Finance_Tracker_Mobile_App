@@ -28,6 +28,7 @@ mobile/android/key.properties
 
 # Test APKs kept next to the released ones (too big for git)
 release/Finverse-UI-*.apk
+release/Fin2Life-test.apk
 
 # Instagram videos and their tools (kept only on this PC)
 marketing/

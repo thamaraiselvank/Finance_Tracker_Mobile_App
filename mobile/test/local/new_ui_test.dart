@@ -7,13 +7,19 @@ import 'package:finance_tracker_mobile/core/theme.dart';
 import 'package:finance_tracker_mobile/core/ui_prefs.dart';
 import 'package:finance_tracker_mobile/local/local_db.dart';
 import 'package:finance_tracker_mobile/local/local_services.dart';
+import 'package:finance_tracker_mobile/screens/backup_screen.dart';
 import 'package:finance_tracker_mobile/screens/feed_screen.dart';
 import 'package:finance_tracker_mobile/screens/goal_tank.dart';
+import 'package:finance_tracker_mobile/screens/guide_screen.dart';
 import 'package:finance_tracker_mobile/screens/home_shell.dart';
+import 'package:finance_tracker_mobile/screens/learn_screen.dart';
 import 'package:finance_tracker_mobile/screens/more_screen.dart';
+import 'package:finance_tracker_mobile/screens/onboarding_screen.dart';
+import 'package:finance_tracker_mobile/screens/profile_screen.dart';
 import 'package:finance_tracker_mobile/screens/review_inbox_screen.dart';
 import 'package:finance_tracker_mobile/screens/story_screen.dart';
 import 'package:finance_tracker_mobile/screens/themes_screen.dart';
+import 'package:finance_tracker_mobile/screens/welcome_screen.dart';
 import 'package:finance_tracker_mobile/services/services.dart';
 import 'package:finance_tracker_mobile/widgets/pieces.dart';
 import 'package:flutter/services.dart';
@@ -311,6 +317,76 @@ void main() {
       await t.pumpAndSettle();
       expect(opened, [AppConfig.privacyPolicyUrl]);
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a new user sees the welcome pages, then the questions', (t) async {
+      await show(t, const OnboardingScreen());
+      expect(find.text('Know what is safe to spend'), findsOneWidget);
+      for (final title in ['Payments come in by themselves', 'Plan what comes next', 'Your data stays on your phone']) {
+        await t.tap(find.text('Next'));
+        await t.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
+      }
+      expect(find.text('Skip'), findsNothing);
+      await t.tap(find.text('Get started'));
+      await t.pumpAndSettle();
+      expect(find.text('Step 1 of 3'), findsOneWidget);
+    });
+
+    testWidgets('the welcome pages can be skipped, and fit large text in the dark', (t) async {
+      var done = 0;
+      await show(t, WelcomeScreen(onDone: () => done++), textScale: 1.4, brightness: Brightness.dark, size: const Size(900, 1600));
+      for (var i = 0; i < 3; i++) {
+        await t.tap(find.text('Next'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+      }
+      await show(t, WelcomeScreen(key: UniqueKey(), onDone: () => done++));
+      await t.tap(find.text('Skip'));
+      expect(done, 1);
+    });
+
+    testWidgets('the guide explains every feature and opens each page', (t) async {
+      await show(t, const GuideScreen(), textScale: 1.3);
+      final list = find.byType(Scrollable).first;
+      for (final (_, _, items) in guideGroups(s)) {
+        for (final x in items) {
+          expect(x.how, isNotEmpty);
+          final tile = find.ancestor(of: find.text(x.title), matching: find.byType(ExpansionTile));
+          await t.scrollUntilVisible(tile, 200, scrollable: list);
+          await t.ensureVisible(find.text(x.title));
+          await t.pumpAndSettle();
+          await t.tap(find.text(x.title));
+          await t.pumpAndSettle();
+          expect(find.text(x.how.first), findsOneWidget, reason: x.title);
+          // These two need the phone's backup and lock services, not set up here.
+          if (x.page != null && x.page is! BackupScreen && x.page is! ProfileScreen) {
+            final open = find.text('Open ${x.title}');
+            await t.ensureVisible(open);
+            await t.pumpAndSettle();
+            await t.tap(open);
+            await t.pumpAndSettle();
+            expect(find.byType(x.page.runtimeType), findsOneWidget, reason: x.title);
+            expect(t.takeException(), isNull, reason: x.title);
+            t.state<NavigatorState>(find.byType(Navigator).first).pop();
+            await t.pumpAndSettle();
+          }
+          await t.ensureVisible(find.text(x.title));
+          await t.pumpAndSettle();
+          await t.tap(find.text(x.title));
+          await t.pumpAndSettle();
+        }
+      }
+    });
+
+    testWidgets('Profile and Learn lead to the guide, and nothing offers an AI advisor', (t) async {
+      for (final page in const [MoreScreen(), LearnScreen()]) {
+        await show(t, page);
+        expect(find.textContaining('AI advisor'), findsNothing);
+        await t.tap(find.text('How Fin2Life works'));
+        await t.pumpAndSettle();
+        expect(find.byType(GuideScreen), findsOneWidget);
+      }
     });
 
     testWidgets('stories open, move on with a tap, and end', (t) async {

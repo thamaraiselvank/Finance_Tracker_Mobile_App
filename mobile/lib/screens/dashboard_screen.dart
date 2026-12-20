@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../capture/sms_sync.dart';
+import '../config.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
 import '../core/month_math.dart';
@@ -16,6 +17,7 @@ import '../widgets/transaction_tile.dart';
 import 'achievements_screen.dart';
 import 'debts_screen.dart';
 import 'essentials_screen.dart';
+import 'guide_screen.dart';
 import 'home_sections.dart';
 import 'trends_screen.dart';
 import 'heatmap_screen.dart';
@@ -644,6 +646,12 @@ class _GetStarted extends StatelessWidget {
                   if (!x.done) Icon(Icons.chevron_right, color: look.mute),
                 ]),
               ),
+            ),
+          if (AppConfig.isLocal)
+            TextButton.icon(
+              onPressed: () => openPage(context, const GuideScreen()),
+              icon: const Icon(Icons.menu_book_outlined, size: 20),
+              label: const Text('How Fin2Life works'),
             ),
         ]),
       ),

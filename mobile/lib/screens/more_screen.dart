@@ -18,6 +18,7 @@ import 'categories_screen.dart';
 import 'debts_screen.dart';
 import 'essentials_screen.dart';
 import 'export_screen.dart';
+import 'guide_screen.dart';
 import 'import_screen.dart';
 import 'insights_screen.dart';
 import 'insurance_screen.dart';
@@ -47,6 +48,9 @@ class MoreScreen extends StatefulWidget {
 
 class _MoreScreenState extends State<MoreScreen> {
   String _query = '';
+
+  static const _Item _guide =
+      (icon: Icons.menu_book_outlined, title: 'How Fin2Life works', subtitle: 'Every feature, with short steps', page: GuideScreen(), pro: null);
 
   void _push(BuildContext context, Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
@@ -132,6 +136,7 @@ class _MoreScreenState extends State<MoreScreen> {
     final found = q.isEmpty
         ? const <_Item>[]
         : [
+            if (AppConfig.isLocal && 'help guide ${_guide.title} ${_guide.subtitle}'.toLowerCase().contains(q)) _guide,
             for (final g in groups)
               for (final x in g.$3)
                 if ('${x.title} ${x.subtitle}'.toLowerCase().contains(q)) x,
@@ -177,6 +182,10 @@ class _MoreScreenState extends State<MoreScreen> {
                 onTap: () => openUpgrade(context),
               ),
             ),
+          ],
+          if (AppConfig.isLocal) ...[
+            const SizedBox(height: 8),
+            Card(child: _row(context, _guide)),
           ],
           for (final (title, hint, items) in groups)
             if (items.isNotEmpty) _group(context, title, hint, [for (final x in items) _row(context, x)]),

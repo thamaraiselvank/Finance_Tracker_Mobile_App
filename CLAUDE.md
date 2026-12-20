@@ -154,6 +154,10 @@ Jail story; Impulse Jail nudges with Buy it / Let it go notification buttons (`j
 `InsightAlerts.targetOf`, `decideJailItem`); FD/RD calculators (`calculateFd/Rd`, phone-only maths) and
 EMI loan-type presets; Profile page in groups with search.
 **Colour themes** (Dec 2026): 7 themes, Profile → Colour theme. Rules in **Design rules** below.
+Explaining the app (Dec 2026): `welcome_screen.dart` (4 pages before the setup questions, offline build only) and
+`guide_screen.dart` ("How Fin2Life works": every feature, steps, Open button; doors: Profile, Learn, Get started).
+**A new or changed feature must be updated in `guideGroups` and in `store/site-fin2life.html`** (text of the website page).
+SMS: bank transfers that only say "NEFT Inward" / "Inward RTGS" are income, "Outward" is spending, and an "inward" cheque is neither.
 Build Finverse UI with a higher `--build-number` each time (last: 7).
 Work now continues on `local-first`.
 

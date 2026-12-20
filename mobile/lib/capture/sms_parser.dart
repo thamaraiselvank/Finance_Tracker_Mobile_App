@@ -3,7 +3,8 @@
 /// Indian banks word their messages differently, so instead of one template
 /// per bank this looks for the parts every transaction SMS has:
 ///   * an amount ("Rs 250", "INR 1,234.50", "₹99", "debited by 250.0")
-///   * a direction ("debited", "spent", "sent" vs "credited", "received")
+///   * a direction ("debited", "spent", "sent" vs "credited", "received",
+///     "NEFT Inward")
 ///   * where it happened (account / card last digits, or a UPI reference)
 /// and rejects everything that only looks similar: OTPs, offers, payment
 /// requests, failed payments, bill / due-date reminders, balance alerts.
@@ -78,7 +79,7 @@ class SmsParser {
     // order confirmations and adverts out.
     if (!fromPaymentApp) {
       if (bank == null && last4 == null && upiRef == null) return null;
-      if (last4 == null && upiRef == null && !RegExp(r'a/c|acct|account|card|upi|wallet').hasMatch(lower)) return null;
+      if (last4 == null && upiRef == null && !RegExp(r'a/c|acct|account|card|upi|wallet|\b(?:neft|rtgs|imps)\b').hasMatch(lower)) return null;
     }
 
     return ParsedSms(
@@ -149,13 +150,31 @@ class SmsParser {
     r'\bdebited\b|\bdebit of\b|\bspent\b|\bwithdrawn\b|\bwithdrawal\b|\bpaid\b|\bsent\b|\bpurchase\b|\bdeducted\b|\btransferred to\b|\btxn of\b|\bused (?:at|for|on)\b|\bdr\b',
   );
   static final _creditWords =
-      RegExp(r'\bcredited\b|\bcredit of\b|\breceived\b|\bdeposited\b|\badded to\b|\brefund(?:ed)?\b|\breversed\b|\breversal\b|\bcashback\b|\bcr\b');
+      RegExp(r'\bcredited\b|\bcredit of\b|\ba credit (?:by|for|through|via)\b|\breceived\b|\bdeposited\b|\badded to\b|\brefund(?:ed)?\b|\breversed\b|\breversal\b|\bcashback\b|\bcr\b');
+
+  // Bank transfers that only name the direction: "NEFT Inward INR 45,000",
+  // "Inward RTGS". Cheques are left out on purpose: an "inward clearing"
+  // cheque is one the user wrote, so that is money out.
+  static final _inward = RegExp(
+    r'\b(?:neft|rtgs|imps|remittance)\W{0,3}(?:\w+\W{1,3}){0,2}?(?:inward|inw)\b|\b(?:inward|inw)\W{0,3}(?:\w+\W{1,3})?(?:neft|rtgs|imps|remittance)\b',
+  );
+  static final _outward = RegExp(
+    r'\b(?:neft|rtgs|imps|remittance)\W{0,3}(?:\w+\W{1,3}){0,2}?outward\b|\boutward\W{0,3}(?:\w+\W{1,3})?(?:neft|rtgs|imps|remittance)\b',
+  );
+
+  /// "Your NEFT of Rs 500 has been credited to the beneficiary": an earlier
+  /// transfer arrived. Its debit SMS already recorded the payment.
+  static final _reachedPayee = RegExp(r'\bcredited (?:in)?to (?:the |your )?(?:beneficiary|payee)');
 
   /// Whichever kind of word comes first decides: "Rs 50 debited from A/c 12
   /// and credited to VPA x" is money out for the reader.
   static String? _direction(String lower) {
     // "Rahul Sharma paid you ₹500" / "sent you" is money in.
     if (RegExp(r'\b(?:paid|sent|transferred) you\b').hasMatch(lower)) return 'INCOME';
+    // Charges for a transfer are still money out; a returned one is money in.
+    if (_inward.hasMatch(lower) && !RegExp(r'\b(?:debited|deducted)\b').hasMatch(lower)) return 'INCOME';
+    if (_outward.hasMatch(lower) && !RegExp(r'\b(?:returned|reversed|reversal|refund(?:ed)?)\b').hasMatch(lower)) return 'EXPENSE';
+    if (_reachedPayee.hasMatch(lower) && !_debitWords.hasMatch(lower)) return null;
     final debit = _debitWords.firstMatch(lower)?.start;
     final credit = _creditWords.firstMatch(lower)?.start;
     if (debit == null && credit == null) return null;
@@ -208,7 +227,7 @@ class SmsParser {
     // "Info- NEFT/ZERODHA BROKING/…", "IMPS/P2A/123456/RAHUL KUMAR/…".
     // Parts with digits (IFSC, references) are skipped; the name has none.
     RegExp(
-      r'\b(?:neft|imps|rtgs)\s*(?:cr|dr)?\s*[-/:]\s*(?:[a-z]*\d[a-z0-9]*\s*[-/:]\s*)*([A-Za-z][A-Za-z&. ]{1,40}?)\s*(?:[-/]|\.\s|\.?$)',
+      r'\b(?:neft|imps|rtgs)[\s\-/:]*(?:cr|dr|inward|inw|outward)?\s*[-/:]\s*(?:[a-z]*\d[a-z0-9]*\s*[-/:]\s*)*(?!(?:from|to|by|of|rs|inr|ref|utr|inward|inw|outward)\b)([A-Za-z][A-Za-z&. ]{1,40}?)\s*(?:[-/]|\.\s|\.?$)',
       caseSensitive: false,
     ),
     RegExp(r'\binfo[:\s\-]+(?:upi/)?(?:p2[ma]/)?(?:\d+/)?([A-Za-z][A-Za-z0-9&.\-_]{1,40})', caseSensitive: false),
@@ -216,12 +235,12 @@ class SmsParser {
     // Payment apps: "Rahul Sharma paid you ₹500".
     RegExp(r"^([A-Za-z][A-Za-z .']{1,40}?)\s+(?:paid|sent|transferred) you\b", caseSensitive: false),
     RegExp('\\bto\\s+($_name{2,40}?)\\s*(?:\\son\\b|\\sref|\\supi|\\svia\\b|\\.\\s|\\.?\$)', caseSensitive: false),
-    RegExp('\\bfrom\\s+($_name{2,40}?)\\s*(?:\\son\\b|\\sref|\\supi|\\svia\\b|\\.\\s|\\.?\$|\\()', caseSensitive: false),
+    RegExp('\\bfrom\\s+($_name{2,40}?)\\s*(?:\\son\\b|\\sref|\\sutr|\\supi|\\svia\\b|\\.\\s|\\.?\$|\\()', caseSensitive: false),
     RegExp('\\bby\\s+($_name{2,40}?)\\s*(?:\\(|ref|upi|on\\b|\\.\\s|\\.\$)', caseSensitive: false),
   ];
 
   static final _notAMerchant = RegExp(
-    r'^(?:your|you|ur|the|a/?c|ac|acct|account|card|bank|self|vpa|upi|net ?banking|imps|neft|rtgs|atm|mobile banking|beneficiary|customer)\b|a/c|account|\bbank\b|\bcard\b|^\d+$|^x+\d*$|^(?:rs|inr|₹)\.?\s*\d',
+    r'^(?:your|you|ur|the|a/?c|ac|acct|account|card|bank|self|vpa|upi|net ?banking|imps|neft|rtgs|inward|outward|atm|mobile banking|beneficiary|customer)\b|a/c|account|\bbank\b|\bcard\b|^\d+$|^x+\d*$|^(?:rs|inr|₹)\.?\s*\d',
     caseSensitive: false,
   );
 
