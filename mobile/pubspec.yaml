@@ -93,6 +93,8 @@ flutter:
   # backend/app/data/india_tax_rules.json (a test checks this).
   assets:
     - assets/tax/
+    # Same text as store/privacy-policy.html (checked by a test).
+    - assets/legal/privacy-policy.html
     # App logo shown inside the app.
     - assets/icon/logo.png
     # Roboto (Apache License 2.0) for PDF reports: it has the rupee sign.

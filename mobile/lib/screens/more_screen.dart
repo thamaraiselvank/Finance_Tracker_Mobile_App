@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../core/app_state.dart';
@@ -27,6 +26,7 @@ import 'money_screen.dart';
 import 'heatmap_screen.dart';
 import 'impulse_jail_screen.dart';
 import 'achievements_screen.dart';
+import 'privacy_policy_screen.dart';
 import 'profile_screen.dart';
 import 'review_inbox_screen.dart';
 import 'schedules_screen.dart';
@@ -53,19 +53,6 @@ class _MoreScreenState extends State<MoreScreen> {
       (icon: Icons.menu_book_outlined, title: 'How Fin2Life works', subtitle: 'Every feature, with short steps', page: GuideScreen(), pro: null);
 
   void _push(BuildContext context, Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-
-  /// Opens the policy in the browser; if that fails, shows the address instead.
-  Future<void> _openPrivacyPolicy(BuildContext context) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(Uri.parse(AppConfig.privacyPolicyUrl), mode: LaunchMode.externalApplication);
-    } catch (_) {
-      // No browser on this phone: handled below.
-    }
-    if (!opened && context.mounted) {
-      context.showSnack('Could not open the browser. Read it at ${AppConfig.privacyPolicyUrl}', error: true);
-    }
-  }
 
   /// A menu row. With [pro], free users see a 🔒 PRO badge and a locked page.
   Widget _row(BuildContext context, _Item x) => ListTile(
@@ -231,13 +218,13 @@ class _MoreScreenState extends State<MoreScreen> {
                 },
               ),
             if (state.isLocal)
-              ListTile(
-                leading: const Icon(Icons.privacy_tip_outlined),
-                title: const Text('Privacy policy'),
-                subtitle: const Text('What Fin2Life reads, and why it stays on your phone'),
-                trailing: const Icon(Icons.open_in_new, size: 20),
-                onTap: () => _openPrivacyPolicy(context),
-              ),
+              _row(context, (
+                icon: Icons.privacy_tip_outlined,
+                title: 'Privacy policy',
+                subtitle: 'What Fin2Life reads, and why it stays on your phone',
+                page: const PrivacyPolicyScreen(),
+                pro: null,
+              )),
             if (ProStatus.devTools && state.isLocal)
               _row(context, (icon: Icons.developer_mode_outlined, title: 'Developer', subtitle: 'Pretend Pro on / off (test builds only)', page: const DeveloperScreen(), pro: null)),
             if (!state.isLocal)

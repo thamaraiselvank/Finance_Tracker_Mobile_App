@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:finance_tracker_mobile/config.dart';
 import 'package:finance_tracker_mobile/core/app_state.dart';
 import 'package:finance_tracker_mobile/core/format.dart';
@@ -15,6 +17,7 @@ import 'package:finance_tracker_mobile/screens/home_shell.dart';
 import 'package:finance_tracker_mobile/screens/learn_screen.dart';
 import 'package:finance_tracker_mobile/screens/more_screen.dart';
 import 'package:finance_tracker_mobile/screens/onboarding_screen.dart';
+import 'package:finance_tracker_mobile/screens/privacy_policy_screen.dart';
 import 'package:finance_tracker_mobile/screens/profile_screen.dart';
 import 'package:finance_tracker_mobile/screens/review_inbox_screen.dart';
 import 'package:finance_tracker_mobile/screens/story_screen.dart';
@@ -302,7 +305,7 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('Profile has a privacy policy link that opens our site', (t) async {
+    testWidgets('the privacy policy opens in the app, with a link to our site', (t) async {
       final opened = <String>[];
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/url_launcher'), (call) async {
         if (call.method == 'launch') opened.add((call.arguments as Map)['url'] as String);
@@ -315,8 +318,25 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Privacy policy'));
       await t.pumpAndSettle();
+      expect(opened, isEmpty, reason: 'readable without internet');
+      expect(find.text('Fin2Life Privacy Policy'), findsOneWidget);
+      expect(find.textContaining('Effective date:', findRichText: true), findsOneWidget);
+      expect(find.text('12. Contact'), findsOneWidget);
+      await t.ensureVisible(find.text('See the latest version online'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('See the latest version online'));
+      await t.pumpAndSettle();
       expect(opened, [AppConfig.privacyPolicyUrl]);
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the privacy policy shows every word, also in the dark with large text', (t) async {
+      await show(t, const PrivacyPolicyScreen(), textScale: 1.4, brightness: Brightness.dark, size: const Size(900, 1600));
+      String plain(String x) => x.replaceAll(RegExp(r'[\s•]+'), '');
+      final shown = plain(t.widgetList<RichText>(find.descendant(of: find.byType(SingleChildScrollView), matching: find.byType(RichText))).map((w) => w.text.toPlainText()).join());
+      final html = File('../store/privacy-policy.html').readAsStringSync();
+      final body = html.substring(html.indexOf('<body>'), html.indexOf('</body>'));
+      expect(shown, startsWith(plain(body.replaceAll(RegExp('<[^>]+>'), ' '))));
     });
 
     testWidgets('a new user sees the welcome pages, then the questions', (t) async {
@@ -557,6 +577,11 @@ void main() {
       await t.tap(find.text('Put money in'));
       expect(added, goal);
     });
+  });
+
+  test('the app and the website have the same privacy policy', () {
+    String read(String path) => File(path).readAsStringSync().replaceAll('\r\n', '\n');
+    expect(read(PrivacyPolicyScreen.asset), read('../store/privacy-policy.html'), reason: 'copy store/privacy-policy.html to mobile/${PrivacyPolicyScreen.asset}');
   });
 
   test('the app fonts are bundled, with the rupee sign', () async {

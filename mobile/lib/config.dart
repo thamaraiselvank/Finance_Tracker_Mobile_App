@@ -13,8 +13,8 @@ class AppConfig {
 
   static const String appName = 'Fin2Life';
 
-  /// Google Play needs this both in Play Console and inside the app. The text
-  /// is kept in `store/privacy-policy.html`. Renaming or moving the page on the
+  /// Google Play needs this both in Play Console and inside the app (which
+  /// also has the full text, `privacy_policy_screen.dart`). Renaming or moving the page on the
   /// site changes this address and breaks the link in installed apps.
   static const String privacyPolicyUrl = 'https://sites.google.com/view/tsverse/home/fin2life/privacy-policy';
 
